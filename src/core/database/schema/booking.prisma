@@ -17,18 +17,21 @@ enum BookingStatus {
 // it. Always create databases with migrations, never with "prisma db init" or
 // "prisma db update", which would leave it out.
 model Booking {
-  id         Uuid          @id @default(sql`uuidv7()`)
-  resourceId Uuid          @map("resource_id")
-  startsAt   DateTime      @map("starts_at")
-  endsAt     DateTime      @map("ends_at")
-  status     BookingStatus @default(Pending)
+  id             Uuid          @id @default(sql`uuidv7()`)
+  resourceId     Uuid          @map("resource_id")
+  startsAt       DateTime      @map("starts_at")
+  endsAt         DateTime      @map("ends_at")
+  status         BookingStatus @default(Pending)
   // When an unpaid hold lapses. Nothing expires holds yet, so a PENDING booking
   // keeps blocking its time until its status changes.
-  expiresAt  DateTime?     @map("expires_at")
-  createdAt  DateTime      @default(now()) @map("created_at")
-  updatedAt  DateTime      @default(now()) @onUpdate(now()) @map("updated_at")
-  resource   Resource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
-  payments   Payment[]
+  expiresAt      DateTime?     @map("expires_at")
+  // The Idempotency-Key the client sent, so a repeated request finds its original
+  // booking. Empty for a booking made without the API.
+  idempotencyKey Uuid?         @unique @map("idempotency_key")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @default(now()) @onUpdate(now()) @map("updated_at")
+  resource       Resource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  payments       Payment[]
 
   // An empty range overlaps nothing, so it would slip past booking_no_overlap.
   @@check(expression: sql`starts_at < ends_at`, name: "booking_starts_before_ends")

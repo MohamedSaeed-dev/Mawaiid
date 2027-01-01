@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { Client, type DatabaseError } from 'pg';
 import { testDatabaseUrl } from './database';
@@ -7,6 +8,7 @@ import { testDatabaseUrl } from './database';
 
 const EXCLUSION_VIOLATION = '23P01';
 const DEADLOCK_DETECTED = '40P01';
+const UNIQUE_VIOLATION = '23505';
 const CHECK_VIOLATION = '23514';
 const NOT_NULL_VIOLATION = '23502';
 const RESTRICT_VIOLATION = '23001';
@@ -37,12 +39,18 @@ describe('database schema', () => {
       status = 'CONFIRMED',
       resource = resourceId,
       client = db,
-    }: { status?: string; resource?: string; client?: Client } = {},
+      key = null,
+    }: {
+      status?: string;
+      resource?: string;
+      client?: Client;
+      key?: string | null;
+    } = {},
   ): Promise<string> => {
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO booking (resource_id, starts_at, ends_at, status)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
-      [resource, start, end, status],
+      `INSERT INTO booking (resource_id, starts_at, ends_at, status, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [resource, start, end, status, key],
     );
     return rows[0]!.id;
   };
@@ -260,6 +268,48 @@ describe('database schema', () => {
       await expect(
         db.query('DELETE FROM resource WHERE id = $1', [resourceId]),
       ).rejects.toMatchObject({ code: RESTRICT_VIOLATION });
+    });
+  });
+
+  describe('booking idempotency key', () => {
+    const repeatedKey: Partial<DatabaseError> = {
+      code: UNIQUE_VIOLATION,
+      constraint: 'booking_idempotency_key_key',
+    };
+
+    it('rejects a second booking with the same key at another time', async () => {
+      const key = randomUUID();
+      await book(at('10:00'), at('11:00'), { key });
+      await expect(
+        book(at('12:00'), at('13:00'), { key }),
+      ).rejects.toMatchObject(repeatedKey);
+      expect(await countBookings()).toBe(1);
+    });
+
+    it('rejects the same key on another resource', async () => {
+      const key = randomUUID();
+      await book(at('10:00'), at('11:00'), { key });
+      const resource = await createResource();
+      await expect(
+        book(at('10:00'), at('11:00'), { key, resource }),
+      ).rejects.toMatchObject(repeatedKey);
+    });
+
+    it.each(['CANCELLED', 'EXPIRED'])(
+      'keeps the key of a booking that is %s',
+      async (status) => {
+        const key = randomUUID();
+        await book(at('10:00'), at('11:00'), { key, status });
+        await expect(
+          book(at('10:00'), at('11:00'), { key }),
+        ).rejects.toMatchObject(repeatedKey);
+      },
+    );
+
+    it('allows many bookings without a key', async () => {
+      await book(at('10:00'), at('11:00'));
+      await book(at('11:00'), at('12:00'));
+      expect(await countBookings()).toBe(2);
     });
   });
 

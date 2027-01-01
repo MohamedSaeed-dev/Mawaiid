@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'1b3108cf47ce31cde116f92b6c6925e55f86f67efcaa1582169b7e09a2158d31'>;
+  StorageHashBase<'6869fcf63cca5f19eaf0505e0dcd5ceba9d63bd25b7213aa94310cc8e586bcac'>;
 export type ExecutionHash =
   ExecutionHashBase<'2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c'>;
 export type ProfileHash =
@@ -361,6 +361,7 @@ export namespace Models {
     endsAt: FieldOutputTypes['public']['Booking']['endsAt'];
     expiresAt: FieldOutputTypes['public']['Booking']['expiresAt'];
     id: FieldOutputTypes['public']['Booking']['id'];
+    idempotencyKey: FieldOutputTypes['public']['Booking']['idempotencyKey'];
     resourceId: FieldOutputTypes['public']['Booking']['resourceId'];
     startsAt: FieldOutputTypes['public']['Booking']['startsAt'];
     status: FieldOutputTypes['public']['Booking']['status'];
@@ -459,6 +460,12 @@ type ContractBase = Omit<
                   readonly default: { readonly kind: 'function'; readonly expression: 'uuidv7()' };
                   readonly many: false;
                 };
+                readonly idempotency_key: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly resource_id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -492,7 +499,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['idempotency_key'] }];
               indexes: readonly [
                 {
                   readonly name: 'booking_resource_id_idx_627572c9';
@@ -768,6 +775,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly idempotencyKey: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
               readonly resourceId: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -826,6 +837,7 @@ type ContractBase = Omit<
                 readonly endsAt: { readonly column: 'ends_at' };
                 readonly expiresAt: { readonly column: 'expires_at' };
                 readonly id: { readonly column: 'id' };
+                readonly idempotencyKey: { readonly column: 'idempotency_key' };
                 readonly resourceId: { readonly column: 'resource_id' };
                 readonly startsAt: { readonly column: 'starts_at' };
                 readonly status: { readonly column: 'status' };
