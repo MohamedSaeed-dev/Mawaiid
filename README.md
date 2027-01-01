@@ -5,15 +5,21 @@ event streaming and the transactional Outbox pattern.
 
 ## What exists today
 
-- A NestJS application that connects to PostgreSQL when it starts. Its five
-  modules (bookings, resources, payments, outbox and events) are empty. There are
-  no endpoints and no business logic.
+- A NestJS application that connects to PostgreSQL when it starts. It has no
+  endpoints yet.
+- The logic that creates a booking. It holds the time for 15 minutes by default
+  and records an event in the outbox table in the same transaction.
+  - Requests for the same resource take turns, so only one can get a given time.
+  - A repeated request with the same idempotency key returns the original booking.
+  - An expired hold is released when a new booking needs its time.
+- Empty modules for resources, payments and events.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.
 
-The application does not connect to Redis or Kafka yet. Payments are a database
+The application does not connect to Redis or Kafka yet, so recorded events are not
+published. Payments are a database
 table only, with no payment gateway.
 
 ## Tech stack

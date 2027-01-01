@@ -4,9 +4,16 @@ const DATABASE_URL = 'postgresql://user:hunter2@localhost:5433/db';
 
 describe('readSecrets', () => {
   it('reads the settings', () => {
-    expect(readSecrets({ PORT: '4000', DATABASE_URL })).toEqual({
+    expect(
+      readSecrets({
+        PORT: '4000',
+        DATABASE_URL,
+        BOOKING_HOLD_MINUTES: '30',
+      }),
+    ).toEqual({
       port: 4000,
       databaseUrl: DATABASE_URL,
+      bookingHoldMinutes: 30,
     });
   });
 
@@ -17,6 +24,19 @@ describe('readSecrets', () => {
   it.each(['abc', '0', '70000', '80.5', ''])('rejects port "%s"', (PORT) => {
     expect(() => readSecrets({ PORT, DATABASE_URL })).toThrow('PORT');
   });
+
+  it('holds a booking for 15 minutes by default', () => {
+    expect(readSecrets({ DATABASE_URL }).bookingHoldMinutes).toBe(15);
+  });
+
+  it.each(['abc', '0', '1441', '1.5', ''])(
+    'rejects a hold of "%s" minutes',
+    (BOOKING_HOLD_MINUTES) => {
+      expect(() => readSecrets({ DATABASE_URL, BOOKING_HOLD_MINUTES })).toThrow(
+        'BOOKING_HOLD_MINUTES',
+      );
+    },
+  );
 
   it.each([undefined, '', 'mysql://localhost/db'])(
     'rejects database address %p',

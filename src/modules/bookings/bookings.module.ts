@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
+import { OutboxModule } from '../outbox/outbox.module';
+import { BookingsService } from './bookings.service';
 
 /** Owns bookings and the rules that prevent overlaps. */
-@Module({})
+@Module({
+  imports: [OutboxModule],
+  providers: [BookingsService],
+  exports: [BookingsService],
+})
 export class BookingsModule {}

@@ -27,6 +27,10 @@ architect and reviewer. Claude writes the code.
 | `src/common/` | Components shared by several modules |
 | `test/integration/` | Tests that need the Docker services |
 
+Each module keeps its interfaces, types and enums in its own `interfaces/`,
+`types/` and `enums/` folders, never inside a service or controller. Shared ones
+go under `src/common/`.
+
 Create a folder when its first real code arrives. Today `core/` has `database`
 and `secrets`, and `common/` does not exist yet.
 

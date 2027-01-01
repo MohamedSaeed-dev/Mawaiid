@@ -10,7 +10,7 @@ describe('Application', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl()))
+      .useValue(new Secrets(3000, testDatabaseUrl(), 15))
       .compile();
     app = moduleRef.createNestApplication<NestNodeApplication>(
       new NodeAdapter(),

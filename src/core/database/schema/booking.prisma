@@ -22,8 +22,8 @@ model Booking {
   startsAt       DateTime      @map("starts_at")
   endsAt         DateTime      @map("ends_at")
   status         BookingStatus @default(Pending)
-  // When an unpaid hold lapses. Nothing expires holds yet, so a PENDING booking
-  // keeps blocking its time until its status changes.
+  // When an unpaid hold lapses. A lapsed hold keeps blocking its time until a new
+  // booking needs that time and marks it EXPIRED.
   expiresAt      DateTime?     @map("expires_at")
   // The Idempotency-Key the client sent, so a repeated request finds its original
   // booking. Empty for a booking made without the API.
