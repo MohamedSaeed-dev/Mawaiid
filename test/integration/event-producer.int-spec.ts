@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
-import { KafkaJS } from '@confluentinc/kafka-javascript';
 import { Secrets } from '../../src/core/secrets/secrets';
 import {
   eventMessageSchema,
@@ -13,7 +12,7 @@ import {
 } from '../../src/modules/events/errors/events.errors';
 import { EventProducerService } from '../../src/modules/events/services/event-producer.service';
 import { testDatabaseUrl } from './database';
-import { testKafkaBrokers } from './kafka';
+import { createTestKafka, readTopic, testKafkaBrokers } from './kafka';
 
 const createProducer = (topic: string, brokers = testKafkaBrokers()) =>
   new EventProducerService(
@@ -38,12 +37,7 @@ describe('EventProducerService', () => {
   // Every test has its own topic, never the one of the application.
   let topic: string;
   let events: EventProducerService;
-  const kafka = new KafkaJS.Kafka({
-    kafkaJS: {
-      brokers: testKafkaBrokers(),
-      logLevel: KafkaJS.logLevel.NOTHING,
-    },
-  });
+  const kafka = createTestKafka();
   const admin = kafka.admin();
 
   beforeAll(async () => {
@@ -64,36 +58,7 @@ describe('EventProducerService', () => {
     await admin.deleteTopics({ topics: [topic] });
   });
 
-  /** Reads the topic from its start until it has this many messages. */
-  const read = async (count: number) => {
-    const groupId = `group-${randomUUID()}`;
-    const consumer = kafka.consumer({
-      kafkaJS: { groupId, fromBeginning: true },
-    });
-    const messages: { key?: string; partition: number; value: unknown }[] = [];
-    await consumer.connect();
-    try {
-      await consumer.subscribe({ topic });
-      await new Promise<void>((resolve, reject) => {
-        consumer
-          .run({
-            eachMessage: async ({ partition, message }) => {
-              messages.push({
-                key: message.key?.toString(),
-                partition,
-                value: JSON.parse(message.value!.toString()),
-              });
-              if (messages.length === count) resolve();
-            },
-          })
-          .catch(reject);
-      });
-    } finally {
-      await consumer.disconnect();
-      await admin.deleteGroups([groupId]);
-    }
-    return messages;
-  };
+  const read = () => readTopic(kafka, admin, topic);
 
   const partitionCount = async () =>
     (await admin.fetchTopicMetadata({ topics: [topic] }))[0]!.partitions.length;
@@ -111,7 +76,7 @@ describe('EventProducerService', () => {
     );
 
     expect(await partitionCount()).toBe(6);
-    const messages = await read(50);
+    const messages = await read();
     for (const [index, resourceId] of resources.entries()) {
       const received = messages.filter(({ key }) => key === resourceId);
       expect(received.map(({ value }) => value)).toEqual(sent[index]);
@@ -136,7 +101,7 @@ describe('EventProducerService', () => {
     await expect(events.send(tooLarge)).rejects.toThrow(EventRefusedError);
     await events.send(next);
 
-    expect(await read(1)).toMatchObject([{ value: next }]);
+    expect(await read()).toMatchObject([{ value: next }]);
   });
 });
 

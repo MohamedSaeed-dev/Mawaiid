@@ -18,6 +18,14 @@ export function isRefusal(error: unknown): boolean {
   return REFUSALS.includes(codeOf(error));
 }
 
+/**
+ * Whether Kafka said where it stored the message. Without that, the client can
+ * report success for a message that Kafka dropped as a copy and never stored.
+ */
+export function isStored(result?: KafkaJS.RecordMetadata): boolean {
+  return Number(result?.baseOffset ?? -1) >= 0;
+}
+
 /** Whether the producer can never send again and must be replaced. */
 export function isFatal(error: unknown): boolean {
   return codeOf(error) === ErrorCodes.ERR__FATAL;

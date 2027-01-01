@@ -8,7 +8,7 @@ import {
   KafkaUnavailableError,
 } from '../errors/events.errors';
 import { createKafka, createTopic } from '../kafka';
-import { isFatal, isRefusal } from '../rules/kafka-error-rules';
+import { isFatal, isRefusal, isStored } from '../rules/kafka-error-rules';
 
 /**
  * Sends events to Kafka. It connects when the first event is sent, so the
@@ -27,16 +27,19 @@ export class EventProducerService implements OnApplicationShutdown {
   }
 
   /**
-   * Resolves once Kafka has confirmed the event. To keep the events of one
+   * Resolves once Kafka has stored the event. To keep the events of one
    * resource in order, send the next one only after that.
    */
   async send(event: EventMessageDto): Promise<void> {
     const producer = await this.connect();
     try {
-      await producer.send({
+      const [result] = await producer.send({
         topic: this.topic,
         messages: [{ key: event.resourceId, value: JSON.stringify(event) }],
       });
+      if (!isStored(result)) {
+        throw new Error('Kafka did not say where it stored the event');
+      }
     } catch (error) {
       if (isRefusal(error)) throw new EventRefusedError(event.eventId, error);
       if (isFatal(error)) await this.disconnect();
@@ -64,6 +67,9 @@ export class EventProducerService implements OnApplicationShutdown {
     const producer = this.kafka.producer({
       // Kafka drops the copies that the client's own retries can cause.
       kafkaJS: { idempotent: true },
+      // With more, a retry can overtake another request on a new topic. Kafka
+      // then drops an event as a copy, although it never stored it.
+      'max.in.flight': 1,
       // The time limit ends the retries, not their number.
       retries: 2_147_483_647,
       'message.timeout.ms': SEND_TIMEOUT_MS,

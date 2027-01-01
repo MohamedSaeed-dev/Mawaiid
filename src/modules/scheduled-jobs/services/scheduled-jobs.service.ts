@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { OutboxCleanupService } from '../../outbox/services/outbox-cleanup.service';
-import { OUTBOX_CLEANUP_JOB } from '../constants/scheduled-jobs.constants';
+import { OutboxDispatcherService } from '../../outbox/services/outbox-dispatcher.service';
+import {
+  OUTBOX_CLEANUP_JOB,
+  OUTBOX_PUBLISHING_JOB,
+} from '../constants/scheduled-jobs.constants';
 
 /**
  * Starts every recurring job of the application. Each method only calls the
@@ -15,7 +19,18 @@ import { OUTBOX_CLEANUP_JOB } from '../constants/scheduled-jobs.constants';
  */
 @Injectable()
 export class ScheduledJobsService {
-  constructor(private readonly outboxCleanup: OutboxCleanupService) {}
+  constructor(
+    private readonly outboxDispatcher: OutboxDispatcherService,
+    private readonly outboxCleanup: OutboxCleanupService,
+  ) {}
+
+  @Cron(OUTBOX_PUBLISHING_JOB.schedule, {
+    name: OUTBOX_PUBLISHING_JOB.name,
+    waitForCompletion: true,
+  })
+  async publishOutbox(): Promise<void> {
+    await this.outboxDispatcher.publishWaitingEvents();
+  }
 
   @Cron(OUTBOX_CLEANUP_JOB.schedule, {
     name: OUTBOX_CLEANUP_JOB.name,
