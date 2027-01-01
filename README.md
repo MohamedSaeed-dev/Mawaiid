@@ -6,8 +6,8 @@ event streaming and the transactional Outbox pattern.
 ## What exists today
 
 - A NestJS application with endpoints to create a resource, see when it is busy, and
-  book, pay for, confirm, cancel and read a booking. There is no authentication, so it
-  accepts connections only from the same machine.
+  book, pay for, confirm, cancel and read a booking and its history. There is no
+  authentication, so it accepts connections only from the same machine.
 - Booking creation. It holds the time for 15 minutes by default, or until the booking
   starts if that is sooner, and records an event in the outbox table in the same
   transaction.
@@ -38,6 +38,12 @@ event streaming and the transactional Outbox pattern.
   - `BOOKING_HISTORY_CONSUMER=off` stops an instance from reading events.
 - A PostgreSQL schema for resources, bookings, payments, outbox events and booking
   history. A database constraint rejects overlapping bookings of the same resource.
+- A scheduled-jobs module that decides when recurring work runs. It has one job, which
+  cleans up the outbox at the start of every hour. The job deletes events 7 days after
+  they were published, and never an unpublished event. Nothing publishes events yet, so it
+  has nothing to delete today.
+- A PostgreSQL schema for resources, bookings, payments and outbox events. A
+  database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A check at startup. The application refuses to start if the database is missing the
   overlap constraint or the constraint that keeps idempotency keys unique.
@@ -55,6 +61,7 @@ either.
 | API | NestJS 12 on its Node adapter (`node:http`, no Express), TypeScript (strict mode), Zod |
 | Database | PostgreSQL 18, Prisma 8 |
 | Cache | Redis 8 (runs in Docker, not used yet) |
+| Scheduled jobs | `@nestjs/schedule` |
 | Events | Kafka 4.3 in KRaft mode, Confluent's JavaScript client |
 | Tests | Jest |
 
@@ -93,12 +100,18 @@ The other requests need no body:
 | `POST /bookings/:id/confirm` | Asks the payment gateway whether the customer has paid, then confirms the booking and collects the money |
 | `POST /bookings/:id/cancel` | Cancels a hold, or a confirmed booking that has not started, and returns all the money |
 | `GET /bookings/:id` | Returns the booking |
+| `GET /bookings/:id/history` | Returns what happened to the booking, oldest first |
 | `GET /resources/:id/availability?from=&to=` | Returns when the resource is busy, in a window of at most 31 days |
 
 - Confirming and cancelling can be repeated safely.
 - The mock gateway reserves every payment at once, so a hold can be confirmed as soon
   as its payment has started.
 - A hold that was not paid in time is shown as `EXPIRED`.
+- The history comes from Kafka, so it can be behind the booking, and it is empty until
+  the first event arrives. `GET /bookings/:id` always has the current status.
+- A hold that has lapsed already reads `EXPIRED`, but its `booking.expired` event is
+  recorded only when another booking needs its time, or when a request tries to pay for,
+  confirm or cancel it.
 - `from` and `to` need a UTC offset, like all times. In a URL, write the `+` of an
   offset as `%2B`, or use `Z`.
 - Availability can change a moment later. Only creating the booking decides who gets
@@ -118,6 +131,26 @@ The other requests need no body:
   }
 }
 ```
+
+The history of a booking looks like this:
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "data": {
+    "bookingId": "01a2d26a-1c14-7dd4-9768-7db104a821b5",
+    "events": [
+      { "type": "booking.created", "recordedAt": "2027-01-01T18:01:39.017Z" },
+      { "type": "booking.confirmed", "recordedAt": "2027-01-01T18:04:12.480Z" }
+    ]
+  }
+}
+```
+
+The types are `booking.created`, `booking.confirmed`, `booking.cancelled` and
+`booking.expired`. The list is in the order in which things happened. Rely on that order
+and not on `recordedAt`, which can differ from it by a moment.
 
 Every answer has the same envelope. A successful one carries `data`:
 

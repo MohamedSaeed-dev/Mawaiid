@@ -83,6 +83,15 @@ Things to know:
 - `PAYMENT_GATEWAY` chooses the gateway for new payments. A saved payment stays with
   the gateway where it started.
 
+## Events
+
+- Record a booking event only through `BookingEventsService`, while the resource is
+  locked. The lock is what makes the sequence numbers match the real order.
+- Kafka can deliver an event more than once, and a repeat can come after newer events.
+  A consumer recognises it by its event id.
+- Sort events by `sequence`, never by time or by order of arrival.
+- The history can be behind the booking. Never use it to decide what a booking allows.
+
 ## HTTP
 
 The application runs on the NestJS Node adapter (`@nestjs/platform-node`), not

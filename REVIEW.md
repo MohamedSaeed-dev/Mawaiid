@@ -26,6 +26,14 @@ Check every change against these rules before it is merged.
 - `booking_no_overlap` still exists, and its integration tests pass.
 - A hand-written SQL step in a migration has a check before and after it.
 
+## Events
+
+- Every event is recorded in the transaction of the change it describes, while the
+  resource is locked.
+- Every consumer gives the same result when an event arrives twice or late, and a test
+  shows it.
+- Nothing waits for Kafka while a resource is locked.
+
 ## Code
 
 - TypeScript strict mode stays on, with no `any`.

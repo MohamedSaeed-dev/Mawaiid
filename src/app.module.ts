@@ -10,6 +10,7 @@ import { EventsModule } from './modules/events/events.module';
 import { OutboxModule } from './modules/outbox/outbox.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ResourcesModule } from './modules/resources/resources.module';
+import { ScheduledJobsModule } from './modules/scheduled-jobs/scheduled-jobs.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { ResourcesModule } from './modules/resources/resources.module';
     PaymentsModule,
     OutboxModule,
     EventsModule,
+    ScheduledJobsModule,
   ],
   // Requests and responses are checked against the Zod schemas of their DTOs,
   // and every answer is put into the envelope.
