@@ -1,0 +1,110 @@
+[
+  {
+    "id": "column.public.booking.idempotency_key",
+    "label": "Add column \"idempotency_key\" to \"booking\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "idempotency_key",
+        "table": "booking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"idempotency_key\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "booking",
+          "idempotency_key"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"idempotency_key\" on \"booking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"idempotency_key\"",
+        "sql": "ALTER TABLE \"public\".\"booking\" ADD COLUMN \"idempotency_key\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"idempotency_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "booking",
+          "idempotency_key"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"idempotency_key\" on \"booking\""
+        }
+      },
+      {
+        "description": "verify column \"idempotency_key\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "booking",
+          "idempotency_key",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.booking.booking_idempotency_key_key",
+    "label": "Add unique constraint on \"booking\" (idempotency_key)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "booking_idempotency_key_key",
+        "table": "booking"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"booking_idempotency_key_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_idempotency_key_key",
+          "public",
+          "\"public\".\"booking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"booking_idempotency_key_key\" on \"booking\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"booking_idempotency_key_key\"",
+        "sql": "ALTER TABLE \"public\".\"booking\" ADD CONSTRAINT \"booking_idempotency_key_key\" UNIQUE (\"idempotency_key\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"booking_idempotency_key_key\" exists on (idempotency_key)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "booking_idempotency_key_key",
+          "public",
+          "\"public\".\"booking\"",
+          "u",
+          "[\"idempotency_key\"]"
+        ]
+      }
+    ]
+  }
+]
