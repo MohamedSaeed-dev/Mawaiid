@@ -143,6 +143,10 @@ Step 8 are not findings. Mohamed asked for both on the same day.
     later, so an implementation must say whether it can.
   - A gateway is never called while the resource lock is held. A slow gateway would
     block every booking of that resource.
+  - **Timeout (rule in the interface).** Every implementation limits each gateway call
+    with a configurable timeout. A call that exceeds it throws
+    `PaymentGatewayUnavailableError` and never hangs, because a hanging call would hold
+    the client's request open. The mock answers at once, so it needs no timeout.
   - One shared set of tests runs against every implementation, starting with the
     mock.
 - **Tests that prove it:** confirmation racing a new booking for the same expired
@@ -343,6 +347,10 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
     line can never choose the mock.
   - **Keys.** They are kept only in the local `.env` and read through
     `src/core/secrets/`. They are never committed, logged or sent in a chat.
+  - **Timeout.** The HTTP client gets an explicit timeout, a setting in
+    `src/core/secrets/` with a sensible default. It covers the whole call, including
+    reading the answer, and throws `PaymentGatewayUnavailableError` when exceeded. The
+    shared tests check this when `neverAnswers` is supplied, so Moyasar's must supply it.
   - **Card data.** The customer's device sends it directly to Moyasar. It must never
     pass through this API.
   - **Live payments** are not part of this step. They need their own decision.
