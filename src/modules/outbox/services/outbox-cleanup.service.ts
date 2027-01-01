@@ -70,25 +70,24 @@ export class OutboxCleanupService
   }
 
   /**
-   * Skips rows that another instance is deleting. MATERIALIZED makes
-   * PostgreSQL choose the batch once, so it never exceeds the limit.
+   * Skips rows that another instance is deleting. ARRAY makes PostgreSQL
+   * choose the batch once, and find its rows without reading the whole table.
    */
   private async deleteBatch(): Promise<number> {
     const { client } = this.prisma;
     const [row] = await client.query(
       client.raw.sql`
-        WITH old AS MATERIALIZED (
-          SELECT id FROM public.outbox_event
-          WHERE published = true
-            AND published_at < now() - make_interval(days => ${PUBLISHED_EVENT_RETENTION_DAYS}::int4)
-          ORDER BY published_at
-          LIMIT ${CLEANUP_BATCH_SIZE}::int4
-          FOR UPDATE SKIP LOCKED
-        ), deleted AS (
-          DELETE FROM public.outbox_event AS event
-          USING old
-          WHERE event.id = old.id
-          RETURNING event.id
+        WITH deleted AS (
+          DELETE FROM public.outbox_event
+          WHERE id = ANY(ARRAY(
+            SELECT id FROM public.outbox_event
+            WHERE published = true
+              AND published_at < now() - make_interval(days => ${PUBLISHED_EVENT_RETENTION_DAYS}::int4)
+            ORDER BY published_at
+            LIMIT ${CLEANUP_BATCH_SIZE}::int4
+            FOR UPDATE SKIP LOCKED
+          ))
+          RETURNING id
         )
         SELECT count(*)::int4 AS count FROM deleted`
         .returnsRow({ count: 'pg/int4@1' })
