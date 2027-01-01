@@ -3,7 +3,7 @@ import {
   assertValidLength,
   isSameRequest,
 } from '../rules/booking-rules';
-import { InvalidBookingTimesError } from '../booking.errors';
+import { InvalidBookingTimesError } from '../errors/booking.errors';
 
 const at = (time: string): Date => new Date(`2030-01-01T${time}Z`);
 

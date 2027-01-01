@@ -8,7 +8,7 @@ import {
   IdempotencyKeyReusedError,
   InvalidBookingTimesError,
   TimeTakenError,
-} from '../booking.errors';
+} from '../errors/booking.errors';
 import { BookingsService } from '../services/bookings.service';
 
 // How the service reacts to database errors. What happens inside the

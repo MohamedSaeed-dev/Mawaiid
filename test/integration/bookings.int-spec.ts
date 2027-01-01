@@ -11,7 +11,7 @@ import {
   InvalidBookingTimesError,
   ResourceNotFoundError,
   TimeTakenError,
-} from '../../src/modules/bookings/booking.errors';
+} from '../../src/modules/bookings/errors/booking.errors';
 import { BookingsModule } from '../../src/modules/bookings/bookings.module';
 import { BookingsService } from '../../src/modules/bookings/services/bookings.service';
 import { OutboxService } from '../../src/modules/outbox/services/outbox.service';

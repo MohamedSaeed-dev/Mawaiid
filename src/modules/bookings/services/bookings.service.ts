@@ -18,7 +18,7 @@ import {
   IdempotencyKeyReusedError,
   ResourceNotFoundError,
   TimeTakenError,
-} from '../booking.errors';
+} from '../errors/booking.errors';
 import {
   IDEMPOTENCY_KEY_CONSTRAINT,
   LOCK_TIMEOUT_MS,

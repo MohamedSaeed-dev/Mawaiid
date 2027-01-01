@@ -1,4 +1,4 @@
-import { InvalidBookingTimesError } from '../booking.errors';
+import { InvalidBookingTimesError } from '../errors/booking.errors';
 import { MAX_BOOKING_HOURS } from '../constants/booking.constants';
 import type { BookingRequest } from '../interfaces/booking-request.interface';
 import type { BookingTimes } from '../interfaces/booking-times.interface';
