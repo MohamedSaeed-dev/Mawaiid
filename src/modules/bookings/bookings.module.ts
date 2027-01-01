@@ -1,16 +1,24 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { SchemaCheckService } from '../../core/database/services/schema-check.service';
 import { OutboxModule } from '../outbox/outbox.module';
+import { PaymentsModule } from '../payments/payments.module';
 import { REQUIRED_CONSTRAINTS } from './constants/booking.constants';
 import { BookingsController } from './controllers/bookings.controller';
+import { BookingEventsService } from './services/booking-events.service';
+import { BookingLifecycleService } from './services/booking-lifecycle.service';
 import { BookingsService } from './services/bookings.service';
 import { ResourceTransactionService } from './services/resource-transaction.service';
 
 /** Owns bookings and the rules that prevent overlaps. */
 @Module({
-  imports: [OutboxModule],
+  imports: [OutboxModule, PaymentsModule],
   controllers: [BookingsController],
-  providers: [BookingsService, ResourceTransactionService],
+  providers: [
+    BookingsService,
+    BookingLifecycleService,
+    BookingEventsService,
+    ResourceTransactionService,
+  ],
   exports: [BookingsService],
 })
 export class BookingsModule implements OnModuleInit {

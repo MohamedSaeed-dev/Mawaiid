@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { violatesConstraint } from '../../../core/database/database-error';
+import { databaseTime } from '../../../core/database/database-time';
 import type { PrismaTransaction } from '../../../core/database/types/prisma-transaction.type';
 import { Secrets } from '../../../core/secrets/secrets';
-import { OutboxService } from '../../outbox/services/outbox.service';
 import {
   assertStartsInFuture,
   assertValidLength,
   isSameRequest,
 } from '../rules/booking-rules';
+import { holdEnd } from '../rules/hold-rules';
 import {
   IdempotencyKeyReusedError,
   TimeTakenError,
@@ -19,14 +20,14 @@ import {
 import { BookingEventType } from '../enums/booking-event-type.enum';
 import type { BookingRequest } from '../interfaces/booking-request.interface';
 import type { BookingResult } from '../interfaces/booking-result.interface';
-import type { Booking } from '../types/booking.type';
+import { BookingEventsService } from './booking-events.service';
 import { ResourceTransactionService } from './resource-transaction.service';
 
 @Injectable()
 export class BookingsService {
   constructor(
     private readonly transactions: ResourceTransactionService,
-    private readonly outbox: OutboxService,
+    private readonly events: BookingEventsService,
     private readonly secrets: Secrets,
   ) {}
 
@@ -66,7 +67,7 @@ export class BookingsService {
       return { booking: original, created: false };
     }
 
-    const now = await this.currentTime(tx);
+    const now = await databaseTime(tx);
     assertStartsInFuture(request.startsAt, now);
     await this.releaseExpiredHolds(tx, request, now);
 
@@ -75,25 +76,14 @@ export class BookingsService {
       startsAt: request.startsAt,
       endsAt: request.endsAt,
       idempotencyKey: request.idempotencyKey,
-      expiresAt: new Date(
-        now.getTime() + this.secrets.bookingHoldMinutes * 60 * 1000,
+      expiresAt: holdEnd(
+        now,
+        this.secrets.bookingHoldMinutes,
+        request.startsAt,
       ),
     });
-    await this.recordEvent(tx, BookingEventType.Created, booking);
+    await this.events.record(tx, BookingEventType.Created, booking);
     return { booking, created: true };
-  }
-
-  /**
-   * The database's clock, so that every application server agrees. Unlike
-   * now(), clock_timestamp() includes the time spent waiting for the lock.
-   */
-  private async currentTime(tx: PrismaTransaction): Promise<Date> {
-    const [row] = await tx.query(
-      tx.raw.sql`SELECT clock_timestamp()::timestamptz(3) AS now`
-        .returnsRow({ now: 'pg/timestamptz-date@1' })
-        .build(),
-    );
-    return row!.now;
   }
 
   /** Frees the requested time from holds that were not paid in time. */
@@ -111,27 +101,7 @@ export class BookingsService {
       .where((booking) => booking.endsAt.gt(startsAt))
       .updateAll({ status: 'EXPIRED' });
     for (const booking of released) {
-      await this.recordEvent(tx, BookingEventType.Expired, booking);
+      await this.events.record(tx, BookingEventType.Expired, booking);
     }
-  }
-
-  private async recordEvent(
-    tx: PrismaTransaction,
-    eventType: BookingEventType,
-    booking: Booking,
-  ): Promise<void> {
-    await this.outbox.record(tx, {
-      aggregateType: 'booking',
-      aggregateId: booking.id,
-      eventType,
-      payload: {
-        bookingId: booking.id,
-        resourceId: booking.resourceId,
-        startsAt: booking.startsAt.toISOString(),
-        endsAt: booking.endsAt.toISOString(),
-        status: booking.status,
-        expiresAt: booking.expiresAt?.toISOString() ?? null,
-      },
-    });
   }
 }

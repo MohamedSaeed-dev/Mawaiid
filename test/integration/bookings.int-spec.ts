@@ -118,6 +118,14 @@ describe('BookingsService', () => {
     ]);
   });
 
+  it('ends the hold when the booking starts, if that is sooner', async () => {
+    const startsAt = new Date(Date.now() + 5 * MINUTE);
+    const { booking } = await bookings.create(
+      request({ startsAt, endsAt: new Date(startsAt.getTime() + MINUTE) }),
+    );
+    expect(booking.expiresAt).toEqual(startsAt);
+  });
+
   it('refuses an unknown resource', async () => {
     await expect(
       bookings.create(request({ resourceId: randomUUID() })),
