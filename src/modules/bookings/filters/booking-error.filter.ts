@@ -1,14 +1,21 @@
 import { type ArgumentsHost, Catch } from '@nestjs/common';
 import type { NodeResponse } from '@nestjs/platform-node';
+import type { ConflictDto } from '../../../common/dtos/error-envelope.dto';
 import { ErrorCode } from '../../../common/enums/error-code.enum';
 import { ApiException } from '../../../common/errors/api.exception';
 import { ErrorEnvelopeFilter } from '../../../common/filters/error-envelope.filter';
 import { RETRY_AFTER_SECONDS } from '../constants/booking.constants';
 import {
   BookingBusyError,
+  BookingCancelledError,
   BookingError,
+  BookingNotFoundError,
+  BookingStartedError,
+  HoldExpiredError,
   IdempotencyKeyReusedError,
   InvalidBookingTimesError,
+  PaymentNotCompletedError,
+  PaymentUnavailableError,
   ResourceNotFoundError,
   TimeTakenError,
 } from '../errors/booking.errors';
@@ -17,7 +24,7 @@ import {
 @Catch(BookingError)
 export class BookingErrorFilter extends ErrorEnvelopeFilter {
   override catch(error: BookingError, host: ArgumentsHost): void {
-    if (error instanceof BookingBusyError) {
+    if (this.canRetry(error)) {
       host
         .switchToHttp()
         .getResponse<NodeResponse>()
@@ -40,30 +47,53 @@ export class BookingErrorFilter extends ErrorEnvelopeFilter {
       });
     }
     if (error instanceof ResourceNotFoundError) {
-      return new ApiException({
-        success: false,
-        statusCode: 404,
-        error: {
-          code: ErrorCode.NotFound,
-          message,
-          details: { type: 'resource', id: error.resourceId },
-        },
-      });
+      return this.notFound(message, 'resource', error.resourceId);
+    }
+    if (error instanceof BookingNotFoundError) {
+      return this.notFound(message, 'booking', error.bookingId);
     }
     if (error instanceof TimeTakenError) {
       const { resourceId, startsAt, endsAt } = error.request;
-      return new ApiException({
-        success: false,
-        statusCode: 409,
-        error: {
-          code: ErrorCode.TimeTaken,
-          message,
-          details: {
-            resourceId,
-            startsAt: startsAt.toISOString(),
-            endsAt: endsAt.toISOString(),
-          },
+      return this.conflict({
+        code: ErrorCode.TimeTaken,
+        message,
+        details: {
+          resourceId,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
         },
+      });
+    }
+    if (error instanceof HoldExpiredError) {
+      const { id, expiresAt } = error.booking;
+      return this.conflict({
+        code: ErrorCode.HoldExpired,
+        message,
+        // Only a booking that had an expiry time can expire.
+        details: { bookingId: id, expiresAt: expiresAt!.toISOString() },
+      });
+    }
+    if (error instanceof BookingCancelledError) {
+      return this.conflict({
+        code: ErrorCode.BookingCancelled,
+        message,
+        details: { bookingId: error.bookingId },
+      });
+    }
+    if (error instanceof BookingStartedError) {
+      const { id, startsAt } = error.booking;
+      return this.conflict({
+        code: ErrorCode.BookingStarted,
+        message,
+        details: { bookingId: id, startsAt: startsAt.toISOString() },
+      });
+    }
+    if (error instanceof PaymentNotCompletedError) {
+      const { bookingId, paymentStatus } = error;
+      return this.conflict({
+        code: ErrorCode.PaymentNotCompleted,
+        message,
+        details: { bookingId, paymentStatus },
       });
     }
     if (error instanceof IdempotencyKeyReusedError) {
@@ -77,7 +107,7 @@ export class BookingErrorFilter extends ErrorEnvelopeFilter {
         },
       });
     }
-    if (error instanceof BookingBusyError) {
+    if (this.canRetry(error)) {
       return new ApiException({
         success: false,
         statusCode: 503,
@@ -89,5 +119,28 @@ export class BookingErrorFilter extends ErrorEnvelopeFilter {
       });
     }
     return error;
+  }
+
+  private canRetry(error: BookingError): boolean {
+    return (
+      error instanceof BookingBusyError ||
+      error instanceof PaymentUnavailableError
+    );
+  }
+
+  private notFound(
+    message: string,
+    type: 'resource' | 'booking',
+    id: string,
+  ): ApiException {
+    return new ApiException({
+      success: false,
+      statusCode: 404,
+      error: { code: ErrorCode.NotFound, message, details: { type, id } },
+    });
+  }
+
+  private conflict(error: ConflictDto['error']): ApiException {
+    return new ApiException({ success: false, statusCode: 409, error });
   }
 }

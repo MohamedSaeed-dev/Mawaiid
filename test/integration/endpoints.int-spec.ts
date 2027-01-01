@@ -14,6 +14,8 @@ import {
 } from '../../src/common/dtos/error-envelope.dto';
 import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
+import { PaymentGatewayUnavailableError } from '../../src/modules/payments/errors/payment.errors';
+import { MockPaymentGateway } from '../../src/modules/payments/services/mock-payment-gateway.service';
 import { ResourcesService } from '../../src/modules/resources/services/resources.service';
 import { testDatabaseUrl } from './database';
 import { COURT } from './resources';
@@ -54,6 +56,8 @@ describe('HTTP endpoints', () => {
     headers: Record<string, string> = {},
   ) => app.inject({ method: 'POST', url, payload, headers });
 
+  const get = (url: string) => app.inject({ method: 'GET', url });
+
   const book = (change: object = {}, key: string = randomUUID()) =>
     post(
       '/bookings',
@@ -65,6 +69,31 @@ describe('HTTP endpoints', () => {
       },
       { 'idempotency-key': key },
     );
+
+  /** Makes a hold and returns its id. */
+  const hold = async (change: object = {}): Promise<string> =>
+    (await book(change)).json().data.id;
+
+  const holdAndPay = async (change: object = {}): Promise<string> => {
+    const id = await hold(change);
+    await post(`/bookings/${id}/payments`, {});
+    return id;
+  };
+
+  const holdAndConfirm = async (change: object = {}): Promise<string> => {
+    const id = await holdAndPay(change);
+    await post(`/bookings/${id}/confirm`, {});
+    return id;
+  };
+
+  const save = async (
+    id: string,
+    values: { expiresAt?: Date; startsAt?: Date },
+  ): Promise<void> => {
+    await prisma.client.orm.public.Booking.where({ id }).updateAll(values);
+  };
+
+  const past = new Date('2020-01-01T10:00:00Z');
 
   describe('POST /resources', () => {
     it('creates a resource', async () => {
@@ -198,6 +227,271 @@ describe('HTTP endpoints', () => {
           retryAfterSeconds: 3,
         });
       });
+    });
+  });
+
+  describe('a repeated POST /bookings', () => {
+    it('shows a hold that has lapsed as EXPIRED', async () => {
+      const key = randomUUID();
+      const id = (await book({}, key)).json().data.id;
+      await save(id, { expiresAt: past });
+      const response = await book({}, key);
+      expect(response.statusCode).toBe(200);
+      expect(response.json().data).toMatchObject({ id, status: 'EXPIRED' });
+    });
+  });
+
+  describe('GET /bookings/:id', () => {
+    it('answers 200 with the booking', async () => {
+      const created = (await book()).json();
+      const response = await get(`/bookings/${created.data.id}`);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ ...created, statusCode: 200 });
+    });
+
+    it('shows a hold that has lapsed as EXPIRED', async () => {
+      const id = await hold();
+      await save(id, { expiresAt: past });
+      const response = await get(`/bookings/${id}`);
+      expect(response.json().data).toMatchObject({
+        status: 'EXPIRED',
+        expiresAt: past.toISOString(),
+      });
+    });
+  });
+
+  describe('POST /bookings/:id/payments', () => {
+    it('answers 201, then 200 with the same payment', async () => {
+      const id = await hold();
+      const first = await post(`/bookings/${id}/payments`, {});
+      expect(first.statusCode).toBe(201);
+      expect(first.json()).toEqual({
+        success: true,
+        statusCode: 201,
+        data: {
+          id: expect.any(String),
+          bookingId: id,
+          amountMinor: 10000,
+          currency: 'SAR',
+          status: 'PENDING',
+          createdAt: expect.any(String),
+        },
+      });
+      const second = await post(`/bookings/${id}/payments`, {});
+      expect(second.statusCode).toBe(200);
+      expect(second.json().data.id).toBe(first.json().data.id);
+    });
+
+    it('answers 503 with Retry-After when the gateway is away', async () => {
+      const id = await hold();
+      jest
+        .spyOn(app.get(MockPaymentGateway, { strict: false }), 'start')
+        .mockRejectedValue(new PaymentGatewayUnavailableError());
+      const response = await post(`/bookings/${id}/payments`, {});
+      expect(response.statusCode).toBe(503);
+      expect(response.headers['retry-after']).toBe('3');
+      unavailableSchema.parse(response.json());
+    });
+  });
+
+  describe('POST /bookings/:id/confirm', () => {
+    it('answers 200 with the confirmed booking, also when repeated', async () => {
+      const id = await holdAndPay();
+      // Without a body, because the request needs none.
+      const confirm = () =>
+        app.inject({ method: 'POST', url: `/bookings/${id}/confirm` });
+      const first = await confirm();
+      expect(first.statusCode).toBe(200);
+      expect(first.json().data).toMatchObject({
+        id,
+        status: 'CONFIRMED',
+        expiresAt: null,
+      });
+      expect((await confirm()).json()).toEqual(first.json());
+    });
+
+    it('answers 409 when nothing was paid', async () => {
+      const id = await hold();
+      const response = await post(`/bookings/${id}/confirm`, {});
+      expect(response.statusCode).toBe(409);
+      expect(conflictSchema.parse(response.json()).error).toMatchObject({
+        code: 'PAYMENT_NOT_COMPLETED',
+        details: { bookingId: id, paymentStatus: null },
+      });
+    });
+
+    it('answers 409 for a hold that has expired', async () => {
+      const id = await holdAndPay();
+      await save(id, { expiresAt: past });
+      const response = await post(`/bookings/${id}/confirm`, {});
+      expect(response.statusCode).toBe(409);
+      expect(conflictSchema.parse(response.json()).error).toMatchObject({
+        code: 'HOLD_EXPIRED',
+        details: { bookingId: id, expiresAt: past.toISOString() },
+      });
+    });
+  });
+
+  describe('POST /bookings/:id/cancel', () => {
+    it('answers 200 with the cancelled booking, also when repeated', async () => {
+      const id = await holdAndConfirm();
+      const first = await post(`/bookings/${id}/cancel`, {});
+      expect(first.statusCode).toBe(200);
+      expect(first.json().data).toMatchObject({ id, status: 'CANCELLED' });
+      const second = await post(`/bookings/${id}/cancel`, {});
+      expect(second.json()).toEqual(first.json());
+    });
+
+    it('makes the booking impossible to pay for or confirm', async () => {
+      const id = await hold();
+      await post(`/bookings/${id}/cancel`, {});
+      for (const action of ['payments', 'confirm']) {
+        const response = await post(`/bookings/${id}/${action}`, {});
+        expect(response.statusCode).toBe(409);
+        expect(conflictSchema.parse(response.json()).error).toMatchObject({
+          code: 'BOOKING_CANCELLED',
+          details: { bookingId: id },
+        });
+      }
+    });
+
+    it('answers 409 once a confirmed booking has started', async () => {
+      const id = await holdAndConfirm();
+      await save(id, { startsAt: past });
+      const response = await post(`/bookings/${id}/cancel`, {});
+      expect(response.statusCode).toBe(409);
+      expect(conflictSchema.parse(response.json()).error).toMatchObject({
+        code: 'BOOKING_STARTED',
+        details: { bookingId: id, startsAt: past.toISOString() },
+      });
+    });
+  });
+
+  describe.each([
+    ['GET', ''],
+    ['POST', '/payments'],
+    ['POST', '/confirm'],
+    ['POST', '/cancel'],
+  ] as const)('%s /bookings/:id%s', (method, path) => {
+    it('answers 404 for an unknown booking', async () => {
+      const id = randomUUID();
+      const response = await app.inject({
+        method,
+        url: `/bookings/${id}${path}`,
+      });
+      expect(response.statusCode).toBe(404);
+      expect(notFoundSchema.parse(response.json()).error.details).toEqual({
+        type: 'booking',
+        id,
+      });
+    });
+
+    it('answers 400 for an id that is not a UUID', async () => {
+      const response = await app.inject({ method, url: `/bookings/42${path}` });
+      expect(response.statusCode).toBe(400);
+      expect(badRequestSchema.parse(response.json()).error.details).toEqual({
+        fields: [{ field: 'id', message: expect.any(String) }],
+      });
+    });
+  });
+
+  describe('GET /resources/:id/availability', () => {
+    const availability = (
+      from = '2030-01-01T00:00:00Z',
+      to = '2030-01-02T00:00:00Z',
+      id = resourceId,
+    ) =>
+      get(
+        `/resources/${id}/availability?${new URLSearchParams({ from, to }).toString()}`,
+      );
+
+    const between = (start: string, end: string) => ({
+      startsAt: `2030-01-01T${start}:00.000Z`,
+      endsAt: `2030-01-01T${end}:00.000Z`,
+    });
+
+    it('lists holds and confirmed bookings in order, without ids', async () => {
+      await hold(between('14:00', '15:00'));
+      await holdAndConfirm(between('10:00', '11:00'));
+      const response = await availability();
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        success: true,
+        statusCode: 200,
+        data: {
+          resourceId,
+          from: '2030-01-01T00:00:00.000Z',
+          to: '2030-01-02T00:00:00.000Z',
+          busy: [between('10:00', '11:00'), between('14:00', '15:00')],
+        },
+      });
+    });
+
+    it('leaves out cancelled bookings, lapsed holds and other resources', async () => {
+      await post(`/bookings/${await holdAndConfirm()}/cancel`, {});
+      await save(await hold(), { expiresAt: past });
+      const other = await prisma.client.orm.public.Resource.create(COURT);
+      await hold({ resourceId: other.id });
+      expect((await availability()).json().data.busy).toEqual([]);
+    });
+
+    it('includes only bookings that overlap the window, in full', async () => {
+      await hold(between('09:00', '10:00'));
+      await hold(between('10:00', '12:00'));
+      await hold(between('13:00', '14:00'));
+      const response = await availability(
+        '2030-01-01T14:00:00+03:00',
+        '2030-01-01T13:00:00Z',
+      );
+      expect(response.json().data.busy).toEqual([between('10:00', '12:00')]);
+    });
+
+    it('shows a booking that crosses midnight on both days', async () => {
+      await hold({
+        startsAt: '2030-01-01T20:00:00Z',
+        endsAt: '2030-01-02T04:00:00Z',
+      });
+      const days = [
+        await availability(),
+        await availability('2030-01-02T00:00:00Z', '2030-01-03T00:00:00Z'),
+      ];
+      expect(days.map((day) => day.json().data.busy.length)).toEqual([1, 1]);
+    });
+
+    it('answers 404 for an unknown resource', async () => {
+      const id = randomUUID();
+      const response = await availability(undefined, undefined, id);
+      expect(response.statusCode).toBe(404);
+      expect(notFoundSchema.parse(response.json()).error.details).toEqual({
+        type: 'resource',
+        id,
+      });
+    });
+
+    it('answers 400 for more than 31 days', async () => {
+      const response = await availability(undefined, '2030-02-02T00:00:00Z');
+      expect(response.statusCode).toBe(400);
+      expect(badRequestSchema.parse(response.json()).error.details).toEqual({
+        fields: [{ field: 'to', message: expect.any(String) }],
+      });
+    });
+
+    it('answers 400 for a time without an offset', async () => {
+      const response = await availability('2030-01-01T00:00:00');
+      expect(response.statusCode).toBe(400);
+      expect(badRequestSchema.parse(response.json()).error.details).toEqual({
+        fields: [{ field: 'from', message: expect.any(String) }],
+      });
+    });
+
+    it('answers 400 without a window', async () => {
+      const response = await get(`/resources/${resourceId}/availability`);
+      expect(response.statusCode).toBe(400);
+      expect(
+        badRequestSchema
+          .parse(response.json())
+          .error.details.fields.map(({ field }) => field),
+      ).toEqual(['from', 'to']);
     });
   });
 

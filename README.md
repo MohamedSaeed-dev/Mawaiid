@@ -5,9 +5,9 @@ event streaming and the transactional Outbox pattern.
 
 ## What exists today
 
-- A NestJS application with two endpoints, `POST /resources` and
-  `POST /bookings`. There is no authentication, so it accepts connections only
-  from the same machine.
+- A NestJS application with endpoints to create a resource, see when it is busy, and
+  book, pay for, confirm, cancel and read a booking. There is no authentication, so it
+  accepts connections only from the same machine.
 - Booking creation. It holds the time for 15 minutes by default, or until the booking
   starts if that is sooner, and records an event in the outbox table in the same
   transaction.
@@ -17,10 +17,10 @@ event streaming and the transactional Outbox pattern.
 - A fixed price for one booking, saved on each resource.
 - An interface that any payment gateway can implement, with a mock that moves no
   money as its only implementation.
-- The logic to pay for a hold, confirm it and cancel it. It has no endpoints yet, so
-  only the tests use it.
+- Paying for a hold, confirming it and cancelling it.
   - Money is reserved first, and collected after the booking is confirmed.
   - A hold that has expired is never confirmed, and its money is returned.
+  - If a gateway call fails halfway, repeating the request finishes the work.
 - An empty module for events.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
@@ -71,6 +71,40 @@ Idempotency-Key: 3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90
 }
 ```
 
+The other requests need no body:
+
+| Request | What it does |
+| --- | --- |
+| `POST /bookings/:id/payments` | Starts a payment for a hold, or returns the one that is already open |
+| `POST /bookings/:id/confirm` | Asks the payment gateway whether the customer has paid, then confirms the booking and collects the money |
+| `POST /bookings/:id/cancel` | Cancels a hold, or a confirmed booking that has not started, and returns all the money |
+| `GET /bookings/:id` | Returns the booking |
+| `GET /resources/:id/availability?from=&to=` | Returns when the resource is busy, in a window of at most 31 days |
+
+- Confirming and cancelling can be repeated safely.
+- The mock gateway reserves every payment at once, so a hold can be confirmed as soon
+  as its payment has started.
+- A hold that was not paid in time is shown as `EXPIRED`.
+- `from` and `to` need a UTC offset, like all times. In a URL, write the `+` of an
+  offset as `%2B`, or use `Z`.
+- Availability can change a moment later. Only creating the booking decides who gets
+  the time.
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "data": {
+    "resourceId": "0197a000-0000-7000-8000-00000000000a",
+    "from": "2030-01-01T00:00:00.000Z",
+    "to": "2030-01-02T00:00:00.000Z",
+    "busy": [
+      { "startsAt": "2030-01-01T07:00:00.000Z", "endsAt": "2030-01-01T08:00:00.000Z" }
+    ]
+  }
+}
+```
+
 Every answer has the same envelope. A successful one carries `data`:
 
 ```json
@@ -89,7 +123,7 @@ Every answer has the same envelope. A successful one carries `data`:
 }
 ```
 
-A failed one carries `error`, and each status code has its own `details`:
+A failed one carries `error`, and each `error.code` has its own `details`:
 
 ```json
 {
@@ -109,14 +143,18 @@ A failed one carries `error`, and each status code has its own `details`:
 
 | Status | When | `error.code` | `error.details` |
 | --- | --- | --- | --- |
-| 201 | The resource or booking was created | | |
-| 200 | A booking request was repeated: the original booking in its current state | | |
-| 400 | The input is invalid, the start is not in the future, or the booking is longer than 24 hours | `INVALID_REQUEST` | `fields`: a list of `field` and `message` |
-| 404 | The resource or route does not exist | `NOT_FOUND` | `type` (`resource` or `route`) and `id` |
+| 201 | The resource, booking or payment was created | | |
+| 200 | Any other success. A repeated booking or payment request returns the original in its current state | | |
+| 400 | The input is invalid, the start is not in the future, the booking is longer than 24 hours, or the window is longer than 31 days | `INVALID_REQUEST` | `fields`: a list of `field` and `message` |
+| 404 | The resource, booking or route does not exist | `NOT_FOUND` | `type` (`resource`, `booking` or `route`) and `id` |
 | 409 | The time is taken | `TIME_TAKEN` | `resourceId`, `startsAt` and `endsAt` |
+| 409 | The hold was not paid in time | `HOLD_EXPIRED` | `bookingId` and `expiresAt` |
+| 409 | A cancelled booking cannot be paid for or confirmed | `BOOKING_CANCELLED` | `bookingId` |
+| 409 | A confirmed booking that has started cannot be cancelled | `BOOKING_STARTED` | `bookingId` and `startsAt` |
+| 409 | The booking is not paid, or its payment failed | `PAYMENT_NOT_COMPLETED` | `bookingId` and `paymentStatus`, which is `null` if no payment was started |
 | 422 | The key was already used for a different request | `IDEMPOTENCY_KEY_REUSED` | `idempotencyKey` |
 | 500 | Something unexpected failed. The cause is only logged | `INTERNAL_ERROR` | `null` |
-| 503 | The resource is busy | `BUSY` | `retryAfterSeconds`, also in the `Retry-After` header |
+| 503 | The resource is busy, or the payment gateway cannot be reached | `BUSY` | `retryAfterSeconds`, also in the `Retry-After` header |
 
 Any other refusal, such as 413 for a body that is too large, has the code
 `REQUEST_REFUSED` and no details.

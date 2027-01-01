@@ -1,4 +1,5 @@
-import { hasLapsed, holdEnd } from '../rules/hold-rules';
+import { asShown, hasLapsed, holdEnd } from '../rules/hold-rules';
+import type { Booking } from '../types/booking.type';
 
 const now = new Date('2030-01-01T10:00:00Z');
 const minutesLater = (minutes: number) =>
@@ -25,5 +26,21 @@ describe('hasLapsed', () => {
     ['a hold that is already EXPIRED', 'EXPIRED', minutesLater(-1), false],
   ] as const)('%s', (_name, status, expiresAt, lapsed) => {
     expect(hasLapsed({ status, expiresAt }, now)).toBe(lapsed);
+  });
+});
+
+describe('asShown', () => {
+  const hold = (expiresAt: Date) =>
+    ({ id: 'id', status: 'PENDING', expiresAt }) as Booking;
+
+  it('shows a lapsed hold as EXPIRED, without changing it', () => {
+    const lapsed = hold(now);
+    expect(asShown(lapsed, now)).toEqual({ ...lapsed, status: 'EXPIRED' });
+    expect(lapsed.status).toBe('PENDING');
+  });
+
+  it('shows a valid hold as it is', () => {
+    const valid = hold(minutesLater(1));
+    expect(asShown(valid, now)).toBe(valid);
   });
 });

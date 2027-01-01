@@ -1,0 +1,57 @@
+import { Injectable } from '@nestjs/common';
+import { databaseTime } from '../../../core/database/database-time';
+import { PrismaService } from '../../../core/database/services/prisma.service';
+import {
+  BookingNotFoundError,
+  ResourceNotFoundError,
+} from '../errors/booking.errors';
+import type { BookingTimes } from '../interfaces/booking-times.interface';
+import { asShown, hasLapsed } from '../rules/hold-rules';
+import type { Booking } from '../types/booking.type';
+
+/**
+ * Answers questions about bookings without changing or locking anything.
+ *
+ * The time is read before the bookings. A hold that had lapsed by then can no
+ * longer be confirmed, so it is never shown as expired by mistake.
+ */
+@Injectable()
+export class BookingReadsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async find(id: string): Promise<Booking> {
+    const now = await databaseTime(this.prisma.client);
+    const booking = await this.prisma.client.orm.public.Booking.where({
+      id,
+    }).first();
+    if (!booking) throw new BookingNotFoundError(id);
+    return asShown(booking, now);
+  }
+
+  /**
+   * The times in the window that cannot be booked, in order. A booking that
+   * crosses the edge of the window is returned with its full times.
+   */
+  async findBusyTimes(
+    resourceId: string,
+    from: Date,
+    to: Date,
+  ): Promise<BookingTimes[]> {
+    const { orm } = this.prisma.client;
+    const resource = await orm.public.Resource.where({
+      id: resourceId,
+    }).first();
+    if (!resource) throw new ResourceNotFoundError(resourceId);
+
+    const now = await databaseTime(this.prisma.client);
+    const bookings = await orm.public.Booking.where({ resourceId })
+      .where((booking) => booking.status.in(['PENDING', 'CONFIRMED']))
+      .where((booking) => booking.startsAt.lt(to))
+      .where((booking) => booking.endsAt.gt(from))
+      .orderBy((booking) => booking.startsAt.asc())
+      .all();
+    return bookings
+      .filter((booking) => !hasLapsed(booking, now))
+      .map(({ startsAt, endsAt }) => ({ startsAt, endsAt }));
+  }
+}

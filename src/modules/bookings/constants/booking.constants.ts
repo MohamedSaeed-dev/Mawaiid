@@ -4,6 +4,9 @@ import type { RequiredConstraint } from '../../../core/database/interfaces/requi
 /** The longest time one booking can take. */
 export const MAX_BOOKING_HOURS = 24;
 
+/** The longest period that one availability request can cover. */
+export const MAX_AVAILABILITY_DAYS = 31;
+
 /** How long a request waits for other requests for the same resource. */
 export const LOCK_TIMEOUT_MS = 3000;
 
