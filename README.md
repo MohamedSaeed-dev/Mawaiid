@@ -6,8 +6,8 @@ event streaming and the transactional Outbox pattern.
 ## What exists today
 
 - A NestJS application with two endpoints, `POST /resources` and
-  `POST /bookings`. There is no authentication, so run it only on a development
-  machine.
+  `POST /bookings`. There is no authentication, so it accepts connections only
+  from the same machine.
 - Booking creation. It holds the time for 15 minutes by default and records an
   event in the outbox table in the same transaction.
   - Requests for the same resource take turns, so only one can get a given time.
@@ -17,6 +17,8 @@ event streaming and the transactional Outbox pattern.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
+- A check at startup. The application refuses to start if the database is missing the
+  overlap constraint or the constraint that keeps idempotency keys unique.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.
 - A GitHub Actions workflow that runs the static checks, the build and all tests on
   every pull request.
@@ -128,9 +130,10 @@ npm run db:migrate
 npm run start:dev
 ```
 
-PostgreSQL listens on port 5433, and Kafka UI is at <http://localhost:8080>. You
-can change the ports in `.env`. If you change `POSTGRES_PORT` or `KAFKA_PORT`,
-also change `DATABASE_URL` or `KAFKA_BROKERS`.
+The API is at `http://127.0.0.1:3000`. It does not start until the migrations have
+been applied. PostgreSQL listens on port 5433, and Kafka UI is at
+<http://localhost:8080>. You can change the ports in `.env`. If you change
+`POSTGRES_PORT` or `KAFKA_PORT`, also change `DATABASE_URL` or `KAFKA_BROKERS`.
 
 | Command | What it does |
 | --- | --- |
@@ -143,6 +146,6 @@ also change `DATABASE_URL` or `KAFKA_BROKERS`.
 
 Always create databases with migrations. `prisma db init` and `prisma db update`
 leave out the overlap constraint, and `prisma db verify` does not notice when it
-is missing.
+is missing. The application does, and refuses to start.
 
 ## Decision log

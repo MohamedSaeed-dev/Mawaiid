@@ -1,7 +1,8 @@
 # Plan after Step 2
 
-**Only the workflow of F1 is built.** This file schedules the work that comes after
-Step 2 (booking creation). `README.md` describes what exists.
+**Built so far:** the workflow of F1, F2, and the local connections rule. This file
+schedules the work that comes after Step 2 (booking creation). `README.md` describes
+what exists.
 
 Mohamed's review of Steps 1 and 2 on 1 January 2027 produced eight findings. They
 keep their numbers here, F1 to F8. The reasons are from that review. The notes on
@@ -19,8 +20,8 @@ already gave on 1 January 2027:
 | When | Findings | Changes an existing design? |
 | --- | --- | --- |
 | Before Step 3 | F1. Automatic tests on every pull request (workflow built, ruleset not changed yet) | No |
-| Before Step 3 | F2. Schema check at startup | Small: Step 1 startup |
-| Before Step 3, with F2 | Local connections only (see the deployment gate) | Small: Step 1 startup |
+| Before Step 3 | F2. Schema check at startup (built) | Small: Step 1 startup |
+| Before Step 3, with F2 | Local connections only (built, see the deployment gate) | Small: Step 1 startup |
 | Step 3 | F8. Random delay between deadlock retries | Small: Step 2 retries |
 | Step 3 | F3. Complete the booking lifecycle | **Yes: Step 2 locking code and error answers** |
 | Step 4 | F4. Outbox publisher, safe with several instances, with retention | **Probably: Step 1 outbox table** |
@@ -69,21 +70,22 @@ findings. Mohamed asked for it on the same day.
 
 ### F2. Schema check at startup
 
-- **Work:** when the application starts, query `pg_constraint` for the exclusion
-  constraint `booking_no_overlap` and the unique constraint
-  `booking_idempotency_key_key`. If either is missing, stop with a clear error.
-- **Reason:** Prisma cannot see the exclusion constraint, so only documentation
-  and the integration tests protect it today. Neither checks the database that the
-  application actually connects to.
-- **Design change, small:** `PrismaService` only checks at startup that the
-  database answers. After this, the application also refuses to start on a database
-  without its migrations, so migrations must always run before a start.
-- **Notes:**
-  - The check should compare the table and the constraint type as well as the name.
-  - The names are constants of the bookings module, and `src/core/` should not
-    import from a module. The step decides where the check and the names belong.
-  - F5 replaces the idempotency constraint. This check must change with it, or the
-    application will not start.
+- **Built:** before the application opens its port, it looks in `pg_constraint` for the
+  exclusion constraint `booking_no_overlap` and the unique constraint
+  `booking_idempotency_key_key`. If either is missing, it stops with one error that
+  names everything missing.
+- **Reason:** Prisma cannot see the exclusion constraint. Before this, only
+  documentation and the integration tests protected it, and neither checks the
+  database that the application actually connects to.
+- **Design change, small:** the application refuses to start on a database without its
+  migrations, so migrations must always run before a start.
+- **Decided:** the general check is in `src/core/database/`. The bookings module owns
+  the two names and runs the check when it starts, so `src/core/` does not know about
+  bookings.
+- **Limit:** the check compares the table, name and type of each constraint, not its
+  full definition. The integration tests cover how the constraints behave.
+- **Note:** F5 replaces the idempotency constraint. `REQUIRED_CONSTRAINTS` in the
+  bookings module must change with it, or the application will not start.
 
 ## Step 3: complete the booking lifecycle
 
@@ -235,18 +237,14 @@ findings. Mohamed asked for it on the same day.
   access, including a temporary tunnel to a development machine. The hosting provider
   does not matter to this rule.
 - **No exposure to the local network either, until F5 exists.** The API binds to
-  `127.0.0.1` only. The next section schedules this change.
+  `127.0.0.1` only, as the next section describes.
 
 ### Local connections only
 
-- **Work:** the application listens on `127.0.0.1` instead of every network
-  interface. This is not built yet.
-- **Reason:** there is no authentication, and today other devices on the same network
-  may reach the API.
+- **Built:** the application listens on `127.0.0.1` only. The address is fixed in the
+  code.
+- **Reason:** there is no authentication, so other devices must not reach the API.
 - **Design change, small:** the address the application listens on at startup.
-- **Proposed place:** before Step 3, in the same change as F2, because both change how
-  the application starts. Until then, the API is exposed to the local network
-  whenever it runs.
 - **Note:** a container that listens only on its own `127.0.0.1` cannot be reached
   through a published port. The proposal is that F5 makes the address a setting,
   with `127.0.0.1` as its default.
