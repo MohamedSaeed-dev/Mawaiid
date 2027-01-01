@@ -3,6 +3,8 @@ export class Secrets {
   constructor(
     readonly port: number,
     readonly databaseUrl: string,
+    /** How long an unpaid booking keeps its time. */
+    readonly bookingHoldMinutes: number,
   ) {}
 }
 
@@ -20,9 +22,18 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     problems.push('DATABASE_URL must be a postgresql:// address');
   }
 
+  const bookingHoldMinutes = Number(env['BOOKING_HOLD_MINUTES'] ?? 15);
+  if (
+    !Number.isInteger(bookingHoldMinutes) ||
+    bookingHoldMinutes < 1 ||
+    bookingHoldMinutes > 1440
+  ) {
+    problems.push('BOOKING_HOLD_MINUTES must be a whole number from 1 to 1440');
+  }
+
   // Names the settings but never prints their values, which may be secret.
   if (problems.length > 0) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
   }
-  return new Secrets(port, databaseUrl);
+  return new Secrets(port, databaseUrl, bookingHoldMinutes);
 }
