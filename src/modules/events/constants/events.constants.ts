@@ -17,3 +17,18 @@ export const CONNECT_TIMEOUT_MS = 5_000;
 
 /** How long Kafka gets to confirm an event, including every retry. */
 export const SEND_TIMEOUT_MS = 10_000;
+
+/**
+ * The first and longest wait before a consumer tries again. Kafka gives the
+ * partitions of a consumer that is busy for minutes to another one, so the
+ * longest wait stays far below that.
+ */
+export const MIN_CONSUMER_RETRY_DELAY_MS = 1_000;
+export const MAX_CONSUMER_RETRY_DELAY_MS = 30_000;
+
+/**
+ * How often a consumer looks for changes to the topic. Kafka can need a moment
+ * to show a new topic, and a consumer that misses it would otherwise read
+ * nothing for 5 minutes.
+ */
+export const TOPIC_REFRESH_MS = 5_000;

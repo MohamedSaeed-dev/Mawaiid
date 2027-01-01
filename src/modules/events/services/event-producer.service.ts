@@ -1,18 +1,13 @@
-import { KafkaJS } from '@confluentinc/kafka-javascript';
+import type { KafkaJS } from '@confluentinc/kafka-javascript';
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { Secrets } from '../../../core/secrets/secrets';
-import {
-  CONNECT_TIMEOUT_MS,
-  EVENTS_TOPIC,
-  EVENTS_TOPIC_PARTITIONS,
-  EVENTS_TOPIC_RETENTION_MS,
-  SEND_TIMEOUT_MS,
-} from '../constants/events.constants';
+import { EVENTS_TOPIC, SEND_TIMEOUT_MS } from '../constants/events.constants';
 import type { EventMessageDto } from '../dtos/event-message.dto';
 import {
   EventRefusedError,
   KafkaUnavailableError,
 } from '../errors/events.errors';
+import { createKafka, createTopic } from '../kafka';
 import { isFatal, isRefusal } from '../rules/kafka-error-rules';
 
 /**
@@ -28,19 +23,7 @@ export class EventProducerService implements OnApplicationShutdown {
     secrets: Secrets,
     @Inject(EVENTS_TOPIC) private readonly topic: string,
   ) {
-    this.kafka = new KafkaJS.Kafka({
-      kafkaJS: {
-        clientId: 'mawaiid',
-        brokers: [...secrets.kafkaBrokers],
-        // The client enforces the sum of these two.
-        connectionTimeout: CONNECT_TIMEOUT_MS / 2,
-        authenticationTimeout: CONNECT_TIMEOUT_MS / 2,
-        // Whoever sends the event decides when to connect again.
-        retry: { retries: 0 },
-        // Every failure is thrown. The client would also log each attempt.
-        logLevel: KafkaJS.logLevel.NOTHING,
-      },
-    });
+    this.kafka = createKafka(secrets);
   }
 
   /**
@@ -77,7 +60,7 @@ export class EventProducerService implements OnApplicationShutdown {
   }
 
   private async openConnection(): Promise<KafkaJS.Producer> {
-    await this.createTopic();
+    await createTopic(this.kafka, this.topic);
     const producer = this.kafka.producer({
       // Kafka drops the copies that the client's own retries can cause.
       kafkaJS: { idempotent: true },
@@ -89,31 +72,6 @@ export class EventProducerService implements OnApplicationShutdown {
     });
     await producer.connect();
     return producer;
-  }
-
-  /** Does nothing if the topic exists, even if its settings are different. */
-  private async createTopic(): Promise<void> {
-    const admin = this.kafka.admin();
-    await admin.connect();
-    try {
-      await admin.createTopics({
-        topics: [
-          {
-            topic: this.topic,
-            numPartitions: EVENTS_TOPIC_PARTITIONS,
-            configEntries: [
-              {
-                name: 'retention.ms',
-                value: String(EVENTS_TOPIC_RETENTION_MS),
-              },
-            ],
-          },
-        ],
-        timeout: CONNECT_TIMEOUT_MS,
-      });
-    } finally {
-      await admin.disconnect();
-    }
   }
 
   private async disconnect(): Promise<void> {

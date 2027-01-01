@@ -37,5 +37,14 @@ export const REQUIRED_CONSTRAINTS: readonly RequiredConstraint[] = [
   },
 ];
 
+/** Injection token for the group id, so that tests can use their own group. */
+export const BOOKING_HISTORY_GROUP = Symbol('BOOKING_HISTORY_GROUP');
+
+/**
+ * Kafka saves how far the history has read under this name. With another name
+ * it would read every message again.
+ */
+export const BOOKING_HISTORY_GROUP_ID = 'booking-history';
+
 /** When a client should try again after a 503 answer. */
 export const RETRY_AFTER_SECONDS = 3;

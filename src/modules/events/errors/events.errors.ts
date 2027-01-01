@@ -5,6 +5,13 @@ export class KafkaUnavailableError extends Error {
   }
 }
 
+/** The message can never be used, however often it is read. */
+export class UnreadableEventError extends Error {
+  constructor(reason: string, cause?: unknown) {
+    super(`The event cannot be read: ${reason}`, { cause });
+  }
+}
+
 /** Kafka answered that it does not accept this event. */
 export class EventRefusedError extends Error {
   constructor(eventId: string, cause: unknown) {

@@ -21,11 +21,23 @@ event streaming and the transactional Outbox pattern.
   - Money is reserved first, and collected after the booking is confirmed.
   - A hold that has expired is never confirmed, and its money is returned.
   - If a gateway call fails halfway, repeating the request finishes the work.
-- An events module that can send an event to Kafka. Nothing uses it yet.
+- An events module that sends events to Kafka and reads them. Nothing sends recorded
+  events yet.
   - It creates the topic `booking-events` when it first connects, with 6 partitions and
     messages kept for 7 days.
   - Events of one resource go to the same partition, so Kafka keeps their order.
   - Kafka has 10 seconds to confirm an event.
+- A consumer that keeps a history of each booking, with one row for each event in
+  Kafka. No endpoint shows it yet.
+  - An event that arrives again adds nothing, and the sequence gives the order, so a
+    late event still gets its right place.
+  - The position in Kafka is saved only after the row, so a crash loses no event.
+  - If the database fails, the same event is tried again. A message that can never be
+    saved is logged and skipped.
+  - The application starts and takes bookings while Kafka is down.
+  - `BOOKING_HISTORY_CONSUMER=off` stops an instance from reading events.
+- A PostgreSQL schema for resources, bookings, payments, outbox events and booking
+  history. A database constraint rejects overlapping bookings of the same resource.
 - A scheduled-jobs module that decides when recurring work runs. It has one job, which
   cleans up the outbox at the start of every hour. The job deletes events 7 days after
   they were published, and never an unpublished event. Nothing publishes events yet, so it
