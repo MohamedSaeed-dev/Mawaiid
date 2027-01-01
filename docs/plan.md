@@ -242,7 +242,8 @@ findings. Mohamed asked for it on the same day.
 ### Local connections only
 
 - **Built:** the application listens on `127.0.0.1` only. The address is fixed in the
-  code.
+  code. An integration test starts the application and checks that no other address
+  of the machine accepts connections.
 - **Reason:** there is no authentication, so other devices must not reach the API.
 - **Design change, small:** the address the application listens on at startup.
 - **Note:** a container that listens only on its own `127.0.0.1` cannot be reached
