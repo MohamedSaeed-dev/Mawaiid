@@ -19,6 +19,7 @@ describe('MockPaymentGateway', () => {
       gateway,
       customer: async (id, action) => gateway.simulate(id, statuses[action]),
       statusWhenPaid,
+      neverAnswers: null,
     };
   };
 

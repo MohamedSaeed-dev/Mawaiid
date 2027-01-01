@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { PaymentRefusedError } from '../errors/payment.errors';
+import {
+  PaymentGatewayUnavailableError,
+  PaymentRefusedError,
+} from '../errors/payment.errors';
 import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
 import type { PaymentStatus } from '../types/payment-status.type';
 
@@ -13,13 +16,22 @@ export interface PaymentGatewayFixture {
   ): Promise<void>;
   /** COLLECTED for a gateway that cannot reserve an amount. */
   statusWhenPaid: Extract<PaymentStatus, 'RESERVED' | 'COLLECTED'>;
+  /**
+   * The same gateway with a transport that accepts requests and never answers,
+   * and the short timeout it was configured with. Null only for a gateway that
+   * makes no outside calls.
+   */
+  neverAnswers: { gateway: PaymentGateway; timeoutMs: number } | null;
 }
+
+/** Time for the code around a timeout to run on a busy computer. */
+const TIMEOUT_MARGIN_MS = 1000;
 
 /** The tests that every payment gateway must pass. */
 export function testPaymentGateway(
   createFixture: () => PaymentGatewayFixture,
 ): void {
-  const { statusWhenPaid } = createFixture();
+  const { statusWhenPaid, neverAnswers } = createFixture();
   const returned = statusWhenPaid === 'RESERVED' ? 'RELEASED' : 'REFUNDED';
   let fixture: PaymentGatewayFixture;
   let gateway: PaymentGateway;
@@ -141,4 +153,27 @@ export function testPaymentGateway(
       },
     );
   });
+
+  if (neverAnswers) {
+    const { gateway: silent, timeoutMs } = neverAnswers;
+
+    describe('when the gateway never answers', () => {
+      it.each([
+        ['start', () => silent.start(payment())],
+        ['read', () => silent.read(randomUUID())],
+        ['collect', () => silent.collect(randomUUID())],
+        ['giveBack', () => silent.giveBack(randomUUID())],
+      ] as const)(
+        '%s fails as unavailable within its timeout',
+        async (_name, call) => {
+          const startedAt = performance.now();
+          await expect(call()).rejects.toThrow(PaymentGatewayUnavailableError);
+          expect(performance.now() - startedAt).toBeLessThan(
+            timeoutMs + TIMEOUT_MARGIN_MS,
+          );
+        },
+        timeoutMs + 2 * TIMEOUT_MARGIN_MS,
+      );
+    });
+  }
 }

@@ -11,6 +11,10 @@ import type { PaymentToStart } from './payment-to-start.interface';
  * when the same call may work later, and PaymentRefusedError when it never
  * will. Never call one while a resource is locked: a slow gateway would block
  * every booking of that resource.
+ *
+ * No operation may hang. Every implementation limits each one with a
+ * configurable timeout, and throws PaymentGatewayUnavailableError when it is
+ * exceeded. The gateway may still have done what it was asked.
  */
 export interface PaymentGateway {
   readonly name: PaymentGatewayName;
