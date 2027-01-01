@@ -7,8 +7,12 @@ export const MAX_BOOKING_HOURS = 24;
 /** How long a request waits for other requests for the same resource. */
 export const LOCK_TIMEOUT_MS = 3000;
 
-/** How often a booking is tried again after a database deadlock. */
+/** How often a transaction is tried again after a database deadlock. */
 export const MAX_DEADLOCK_RETRIES = 2;
+
+/** The shortest and longest random wait before such a retry. */
+export const MIN_RETRY_DELAY_MS = 10;
+export const MAX_RETRY_DELAY_MS = 100;
 
 /** The database constraint that rejects overlapping bookings. */
 export const NO_OVERLAP_CONSTRAINT = 'booking_no_overlap';

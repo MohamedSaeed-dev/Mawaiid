@@ -65,6 +65,8 @@ Things to know:
   constraint. Only the table, name and type are compared.
 - Create databases with migrations only. `prisma db init` and `prisma db update`
   leave that constraint out.
+- Everything that changes a booking runs through `ResourceTransactionService` in the
+  bookings module. It locks the resource and retries after a deadlock.
 - Two simultaneous bookings can fail with a deadlock (`40P01`) as well as an
   overlap (`23P01`).
 
