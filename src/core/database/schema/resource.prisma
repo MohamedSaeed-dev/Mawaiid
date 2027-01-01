@@ -2,11 +2,17 @@
 
 // The bookable thing. It holds one booking at a time.
 model Resource {
-  id        Uuid      @id @default(sql`uuidv7()`)
-  name      String
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @default(now()) @onUpdate(now()) @map("updated_at")
-  bookings  Booking[]
+  id         Uuid                             @id @default(sql`uuidv7()`)
+  name       String
+  // The price of one booking, whatever its length. It is in the currency's
+  // smallest unit, so 100.00 SAR is 10000.
+  priceMinor Int                              @map("price_minor")
+  currency   String(storage: char, length: 3)
+  createdAt  DateTime                         @default(now()) @map("created_at")
+  updatedAt  DateTime                         @default(now()) @onUpdate(now()) @map("updated_at")
+  bookings   Booking[]
 
+  @@check(expression: sql`price_minor > 0`, name: "resource_price_positive")
+  @@check(expression: sql`currency ~ '^[A-Z]{3}$'`, name: "resource_currency_format")
   @@map("resource")
 }

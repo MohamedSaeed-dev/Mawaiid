@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'6869fcf63cca5f19eaf0505e0dcd5ceba9d63bd25b7213aa94310cc8e586bcac'>;
+  StorageHashBase<'63b1ce6fd5f993b4e77c6a8387ad0ab2204b48bfb9b13fa8cfe4c6ab04e4e670'>;
 export type ExecutionHash =
   ExecutionHashBase<'2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c'>;
 export type ProfileHash =
@@ -301,8 +301,9 @@ type FieldTypeOverrides = {
       };
       readonly Payment: {
         readonly status: {
-          readonly output: 'PENDING' | 'SUCCEEDED' | 'FAILED';
-          readonly input: 'PENDING' | 'SUCCEEDED' | 'FAILED';
+          readonly output:
+            'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
+          readonly input: 'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
         };
       };
     };
@@ -334,8 +335,8 @@ type ColumnTypeOverrides = {
     };
     readonly payment: {
       readonly status: {
-        readonly output: 'PENDING' | 'SUCCEEDED' | 'FAILED';
-        readonly input: 'PENDING' | 'SUCCEEDED' | 'FAILED';
+        readonly output: 'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
+        readonly input: 'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
       };
     };
   };
@@ -386,6 +387,8 @@ export namespace Models {
     bookingId: FieldOutputTypes['public']['Payment']['bookingId'];
     createdAt: FieldOutputTypes['public']['Payment']['createdAt'];
     currency: FieldOutputTypes['public']['Payment']['currency'];
+    gateway: FieldOutputTypes['public']['Payment']['gateway'];
+    gatewayPaymentId: FieldOutputTypes['public']['Payment']['gatewayPaymentId'];
     id: FieldOutputTypes['public']['Payment']['id'];
     status: FieldOutputTypes['public']['Payment']['status'];
     updatedAt: FieldOutputTypes['public']['Payment']['updatedAt'];
@@ -394,8 +397,10 @@ export namespace Models {
   };
   export type public_Resource = {
     createdAt: FieldOutputTypes['public']['Resource']['createdAt'];
+    currency: FieldOutputTypes['public']['Resource']['currency'];
     id: FieldOutputTypes['public']['Resource']['id'];
     name: FieldOutputTypes['public']['Resource']['name'];
+    priceMinor: FieldOutputTypes['public']['Resource']['priceMinor'];
     updatedAt: FieldOutputTypes['public']['Resource']['updatedAt'];
     bookings: public_Booking[];
     readonly [RelationKeys]?: 'bookings';
@@ -624,6 +629,18 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly length: 3 };
                   readonly many: false;
                 };
+                readonly gateway: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly gateway_payment_id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -651,7 +668,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['gateway', 'gateway_payment_id'] }];
               indexes: readonly [
                 {
                   readonly name: 'payment_booking_id_idx_aeea169b';
@@ -685,6 +702,13 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly currency: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 3 };
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -695,6 +719,12 @@ type ContractBase = Omit<
                 readonly name: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly price_minor: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
@@ -720,7 +750,14 @@ type ContractBase = Omit<
             };
             readonly PaymentStatus: {
               readonly kind: 'valueSet';
-              readonly values: readonly ['PENDING', 'SUCCEEDED', 'FAILED'];
+              readonly values: readonly [
+                'PENDING',
+                'RESERVED',
+                'COLLECTED',
+                'RELEASED',
+                'REFUNDED',
+                'FAILED',
+              ];
             };
           };
         };
@@ -930,6 +967,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly length: 3 };
                 };
               };
+              readonly gateway: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly gatewayPaymentId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -969,6 +1014,8 @@ type ContractBase = Omit<
                 readonly bookingId: { readonly column: 'booking_id' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly currency: { readonly column: 'currency' };
+                readonly gateway: { readonly column: 'gateway' };
+                readonly gatewayPaymentId: { readonly column: 'gateway_payment_id' };
                 readonly id: { readonly column: 'id' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updated_at' };
@@ -985,6 +1032,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly currency: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 3 };
+                };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -992,6 +1047,10 @@ type ContractBase = Omit<
               readonly name: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly priceMinor: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly updatedAt: {
                 readonly nullable: false;
@@ -1020,8 +1079,10 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
+                readonly currency: { readonly column: 'currency' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
+                readonly priceMinor: { readonly column: 'price_minor' };
                 readonly updatedAt: { readonly column: 'updated_at' };
               };
             };
@@ -1041,7 +1102,10 @@ type ContractBase = Omit<
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
               { readonly name: 'Pending'; readonly value: 'PENDING' },
-              { readonly name: 'Succeeded'; readonly value: 'SUCCEEDED' },
+              { readonly name: 'Reserved'; readonly value: 'RESERVED' },
+              { readonly name: 'Collected'; readonly value: 'COLLECTED' },
+              { readonly name: 'Released'; readonly value: 'RELEASED' },
+              { readonly name: 'Refunded'; readonly value: 'REFUNDED' },
               { readonly name: 'Failed'; readonly value: 'FAILED' },
             ];
           };
@@ -1055,7 +1119,10 @@ type ContractBase = Omit<
           ];
           readonly PaymentStatus: readonly [
             { readonly name: 'Pending'; readonly value: 'PENDING' },
-            { readonly name: 'Succeeded'; readonly value: 'SUCCEEDED' },
+            { readonly name: 'Reserved'; readonly value: 'RESERVED' },
+            { readonly name: 'Collected'; readonly value: 'COLLECTED' },
+            { readonly name: 'Released'; readonly value: 'RELEASED' },
+            { readonly name: 'Refunded'; readonly value: 'REFUNDED' },
             { readonly name: 'Failed'; readonly value: 'FAILED' },
           ];
         };

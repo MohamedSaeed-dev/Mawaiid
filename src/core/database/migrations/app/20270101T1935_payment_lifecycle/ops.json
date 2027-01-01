@@ -1,0 +1,584 @@
+[
+  {
+    "id": "dropCheckConstraint.payment.payment_status_check_91efd13f",
+    "label": "Drop check constraint \"payment_status_check_91efd13f\" on \"payment\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "payment_status_check_91efd13f",
+        "table": "payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_status_check_91efd13f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_status_check_91efd13f",
+          "public",
+          "\"public\".\"payment\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payment_status_check_91efd13f\" on \"payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"payment_status_check_91efd13f\"",
+        "sql": "ALTER TABLE \"public\".\"payment\" DROP CONSTRAINT \"payment_status_check_91efd13f\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"payment_status_check_91efd13f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_status_check_91efd13f",
+          "public",
+          "\"public\".\"payment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_status_check_91efd13f\" on \"payment\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.payment.gateway_payment_id",
+    "label": "Add column \"gateway_payment_id\" to \"payment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "gateway_payment_id",
+        "table": "payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"gateway_payment_id\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment",
+          "gateway_payment_id"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"gateway_payment_id\" on \"payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"gateway_payment_id\"",
+        "sql": "ALTER TABLE \"public\".\"payment\" ADD COLUMN \"gateway_payment_id\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"gateway_payment_id\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment",
+          "gateway_payment_id"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"gateway_payment_id\" on \"payment\""
+        }
+      },
+      {
+        "description": "verify column \"gateway_payment_id\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "payment",
+          "gateway_payment_id",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.payment.gateway",
+    "label": "Add column gateway to payment",
+    "summary": "Adds column gateway to table payment",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "payment"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"gateway\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment",
+          "gateway"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"gateway\" on \"payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"gateway\"",
+        "sql": "ALTER TABLE \"public\".\"payment\" ADD COLUMN \"gateway\" text DEFAULT ('mock') NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"gateway\"",
+        "sql": "ALTER TABLE \"public\".\"payment\" ALTER COLUMN \"gateway\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"gateway\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment",
+          "gateway"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"gateway\" on \"payment\""
+        }
+      },
+      {
+        "description": "verify column \"gateway\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "payment",
+          "gateway",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"gateway\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "payment",
+          "gateway"
+        ]
+      },
+      {
+        "description": "verify column \"gateway\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "payment",
+          "gateway",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.resource.currency",
+    "label": "Add column currency to resource",
+    "summary": "Adds column currency to table resource",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "resource"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"currency\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "currency"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"currency\" on \"resource\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"currency\"",
+        "sql": "ALTER TABLE \"public\".\"resource\" ADD COLUMN \"currency\" character(3) DEFAULT ('SAR') NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"currency\"",
+        "sql": "ALTER TABLE \"public\".\"resource\" ALTER COLUMN \"currency\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"currency\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "currency"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"currency\" on \"resource\""
+        }
+      },
+      {
+        "description": "verify column \"currency\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "currency",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"currency\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "currency"
+        ]
+      },
+      {
+        "description": "verify column \"currency\" has type \"character(3)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "currency",
+          "character(3)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.resource.price_minor",
+    "label": "Add column price_minor to resource",
+    "summary": "Adds column price_minor to table resource",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "resource"
+      }
+    },
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "ensure column \"price_minor\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "price_minor"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"price_minor\" on \"resource\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"price_minor\"",
+        "sql": "ALTER TABLE \"public\".\"resource\" ADD COLUMN \"price_minor\" int4 DEFAULT (10000) NOT NULL"
+      },
+      {
+        "description": "drop temporary default from column \"price_minor\"",
+        "sql": "ALTER TABLE \"public\".\"resource\" ALTER COLUMN \"price_minor\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"price_minor\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "price_minor"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"price_minor\" on \"resource\""
+        }
+      },
+      {
+        "description": "verify column \"price_minor\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "price_minor",
+          "NO"
+        ]
+      },
+      {
+        "description": "verify column \"price_minor\" has no default after temporary default removal",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "price_minor"
+        ]
+      },
+      {
+        "description": "verify column \"price_minor\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "resource",
+          "price_minor",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "replaceStoredValue.payment.status.SUCCEEDED",
+    "label": "Replace value \"SUCCEEDED\" with \"COLLECTED\" in column \"status\" of \"payment\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "status",
+        "table": "payment"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace value \"SUCCEEDED\" with \"COLLECTED\" in column \"status\"",
+        "sql": "UPDATE \"public\".\"payment\" SET \"status\" = $2 WHERE \"status\" = $1",
+        "params": [
+          "SUCCEEDED",
+          "COLLECTED"
+        ]
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify no row of \"payment\" holds value \"SUCCEEDED\" in column \"status\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"public\".\"payment\" WHERE \"status\" = $1) AS result",
+        "params": [
+          "SUCCEEDED"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.payment.payment_status_check_ce19f874",
+    "label": "Add check constraint \"payment_status_check_ce19f874\" on \"payment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "payment_status_check_ce19f874",
+        "table": "payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_status_check_ce19f874\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_status_check_ce19f874",
+          "public",
+          "\"public\".\"payment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_status_check_ce19f874\" on \"payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"payment_status_check_ce19f874\"",
+        "sql": "ALTER TABLE \"public\".\"payment\" ADD CONSTRAINT \"payment_status_check_ce19f874\" CHECK (\"status\" IN ('PENDING', 'RESERVED', 'COLLECTED', 'RELEASED', 'REFUNDED', 'FAILED'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"payment_status_check_ce19f874\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "payment_status_check_ce19f874",
+          "public",
+          "\"public\".\"payment\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.payment.payment_gateway_gateway_payment_id_key",
+    "label": "Add unique constraint on \"payment\" (gateway, gateway_payment_id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "payment_gateway_gateway_payment_id_key",
+        "table": "payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_gateway_gateway_payment_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_gateway_gateway_payment_id_key",
+          "public",
+          "\"public\".\"payment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_gateway_gateway_payment_id_key\" on \"payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"payment_gateway_gateway_payment_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"payment\" ADD CONSTRAINT \"payment_gateway_gateway_payment_id_key\" UNIQUE (\"gateway\", \"gateway_payment_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"payment_gateway_gateway_payment_id_key\" exists on (gateway, gateway_payment_id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "payment_gateway_gateway_payment_id_key",
+          "public",
+          "\"public\".\"payment\"",
+          "u",
+          "[\"gateway\",\"gateway_payment_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.resource.resource_currency_format_c6d8a335",
+    "label": "Add check constraint \"resource_currency_format_c6d8a335\" on \"resource\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "resource_currency_format_c6d8a335",
+        "table": "resource"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"resource_currency_format_c6d8a335\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "resource_currency_format_c6d8a335",
+          "public",
+          "\"public\".\"resource\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"resource_currency_format_c6d8a335\" on \"resource\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"resource_currency_format_c6d8a335\"",
+        "sql": "ALTER TABLE \"public\".\"resource\" ADD CONSTRAINT \"resource_currency_format_c6d8a335\" CHECK (currency ~ '^[A-Z]{3}$')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"resource_currency_format_c6d8a335\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "resource_currency_format_c6d8a335",
+          "public",
+          "\"public\".\"resource\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.resource.resource_price_positive_b2dd20cc",
+    "label": "Add check constraint \"resource_price_positive_b2dd20cc\" on \"resource\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "resource_price_positive_b2dd20cc",
+        "table": "resource"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"resource_price_positive_b2dd20cc\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "resource_price_positive_b2dd20cc",
+          "public",
+          "\"public\".\"resource\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"resource_price_positive_b2dd20cc\" on \"resource\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"resource_price_positive_b2dd20cc\"",
+        "sql": "ALTER TABLE \"public\".\"resource\" ADD CONSTRAINT \"resource_price_positive_b2dd20cc\" CHECK (price_minor > 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"resource_price_positive_b2dd20cc\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "resource_price_positive_b2dd20cc",
+          "public",
+          "\"public\".\"resource\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -4,6 +4,7 @@ import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
 import { SecretsModule } from '../../src/core/secrets/secrets.module';
 import { testDatabaseUrl } from './database';
+import { COURT } from './resources';
 
 const buildModule = (databaseUrl: string): Promise<TestingModule> =>
   Test.createTestingModule({ imports: [SecretsModule, PrismaModule] })
@@ -31,6 +32,7 @@ describe('PrismaService', () => {
 
     it('writes and reads through the typed client', async () => {
       const created = await prisma.client.orm.public.Resource.create({
+        ...COURT,
         name: 'typed client',
       });
       expect(await findByName('typed client')).toEqual(created);
@@ -40,7 +42,10 @@ describe('PrismaService', () => {
     it('rolls back a transaction that throws', async () => {
       await expect(
         prisma.client.transaction(async (tx) => {
-          await tx.orm.public.Resource.create({ name: 'rolled back' });
+          await tx.orm.public.Resource.create({
+            ...COURT,
+            name: 'rolled back',
+          });
           throw new Error('stop');
         }),
       ).rejects.toThrow('stop');

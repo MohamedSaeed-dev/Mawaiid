@@ -28,7 +28,7 @@ already gave on 1 January 2027:
 | Step 5 | F7. Background expiry job | No: completes the approved option C |
 | Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
 | Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
-| Step 8 | Moyasar payment gateway, in test mode | **Yes: Step 1 payment table** |
+| Step 8 | Moyasar payment gateway, in test mode | No: Step 3 changed the payment table |
 
 Mohamed set the order of F1 to F6. The places of F7, F8 and the local connections
 rule, and the step numbers from 4 to 7, are proposals. Step 8 is not one of the
@@ -105,6 +105,9 @@ findings. Mohamed asked for it on the same day.
 
 ### F3. Confirmation, cancellation and reading
 
+- **Built so far:** the schema. Each resource has a fixed price for one booking, and
+  the payment table has the gateway's name, its payment id and the statuses
+  `PENDING`, `RESERVED`, `COLLECTED`, `RELEASED`, `REFUNDED` and `FAILED`.
 - **Work:**
   - Endpoints to confirm a payment and to cancel a booking. Both take the same
     resource row lock (`FOR NO KEY UPDATE`) as creation.
@@ -150,8 +153,8 @@ findings. Mohamed asked for it on the same day.
   - What the `details` of `HOLD_EXPIRED` contain.
   - The answer when a booking cannot be confirmed or cancelled for another reason,
     such as confirming a cancelled one.
-  - What confirms a payment while payments are a mock, and where the amount comes
-    from. Resources have no price.
+  - What confirms a payment while payments are a mock. The amount comes from the
+    resource's price.
   - What happens when a customer pays after the hold has expired. This shapes the
     interface, so it is decided in this step and not in Step 8:
     - **Reserve first (recommended):** reserve the amount, confirm the booking, then
@@ -302,10 +305,9 @@ findings. Mohamed asked for it on the same day.
   implementation shows that the interface does not depend on one gateway.
 - **Why here:** Moyasar reports payments by calling an address that it can reach from
   the internet (a webhook). The deployment gate forbids one until F5 and F6 are done.
-- **Design change, to the Step 1 payment table:** it has no column for the gateway or
-  for the gateway's own payment id, and its statuses are only `PENDING`, `SUCCEEDED`
-  and `FAILED`. It cannot show an amount that is reserved, released or refunded. The
-  Step 3 plan decides which of these columns and statuses are added then.
+- **Design change:** none expected to the payment table. Step 3 added the gateway's
+  name, its payment id, and statuses for amounts that are reserved, released or
+  refunded.
 - **Notes:**
   - **Keys.** They are kept only in the local `.env` and read through
     `src/core/secrets/`. They are never committed, logged or sent in a chat.

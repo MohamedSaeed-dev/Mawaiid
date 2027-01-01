@@ -5,6 +5,7 @@ import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
 import { SecretsModule } from '../../src/core/secrets/secrets.module';
 import { testDatabaseUrl } from './database';
+import { COURT } from './resources';
 
 // Booking creation decides what to answer from these codes, so they must reach
 // the application through Prisma unchanged.
@@ -28,7 +29,7 @@ describe('PostgreSQL errors through Prisma', () => {
   });
 
   const createResource = async (): Promise<string> =>
-    (await prisma.client.orm.public.Resource.create({ name: 'Court' })).id;
+    (await prisma.client.orm.public.Resource.create(COURT)).id;
 
   const book = (resourceId: string, hour: number, idempotencyKey?: string) =>
     prisma.client.orm.public.Booking.create({

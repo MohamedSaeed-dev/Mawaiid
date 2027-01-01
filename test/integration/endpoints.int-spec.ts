@@ -16,6 +16,7 @@ import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
 import { ResourcesService } from '../../src/modules/resources/services/resources.service';
 import { testDatabaseUrl } from './database';
+import { COURT } from './resources';
 
 describe('HTTP endpoints', () => {
   let app: NestNodeApplication;
@@ -43,9 +44,7 @@ describe('HTTP endpoints', () => {
   });
 
   beforeEach(async () => {
-    const resource = await prisma.client.orm.public.Resource.create({
-      name: 'Court',
-    });
+    const resource = await prisma.client.orm.public.Resource.create(COURT);
     resourceId = resource.id;
   });
 
@@ -69,7 +68,10 @@ describe('HTTP endpoints', () => {
 
   describe('POST /resources', () => {
     it('creates a resource', async () => {
-      const response = await post('/resources', { name: ' Court 1 ' });
+      const response = await post('/resources', {
+        ...COURT,
+        name: ' Court 1 ',
+      });
       expect(response.statusCode).toBe(201);
       expect(response.json()).toEqual({
         success: true,
@@ -77,13 +79,15 @@ describe('HTTP endpoints', () => {
         data: {
           id: expect.any(String),
           name: 'Court 1',
+          priceMinor: 10000,
+          currency: 'SAR',
           createdAt: expect.any(String),
         },
       });
     });
 
     it('answers 400 for an invalid name', async () => {
-      const response = await post('/resources', { name: '' });
+      const response = await post('/resources', { ...COURT, name: '' });
       expect(response.statusCode).toBe(400);
       expect(badRequestSchema.parse(response.json()).error.details).toEqual({
         fields: [{ field: 'name', message: expect.any(String) }],
@@ -235,7 +239,7 @@ describe('HTTP endpoints', () => {
         .spyOn(app.get(ResourcesService), 'create')
         .mockRejectedValue(failure);
 
-      const response = await post('/resources', { name: 'Court' });
+      const response = await post('/resources', COURT);
 
       expect(response.statusCode).toBe(500);
       internalErrorSchema.parse(response.json());
