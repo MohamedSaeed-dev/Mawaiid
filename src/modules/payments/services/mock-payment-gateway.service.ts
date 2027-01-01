@@ -51,8 +51,11 @@ export class MockPaymentGateway implements PaymentGateway {
 
   async giveBack(gatewayPaymentId: string): Promise<PaymentStatus> {
     const payment = this.find(gatewayPaymentId);
-    if (payment.status === 'RESERVED') payment.status = 'RELEASED';
-    if (payment.status === 'COLLECTED') payment.status = 'REFUNDED';
+    if (payment.status === 'RESERVED') {
+      payment.status = 'RELEASED';
+    } else if (payment.status === 'COLLECTED') {
+      payment.status = 'REFUNDED';
+    }
     return payment.status;
   }
 
