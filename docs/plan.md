@@ -27,9 +27,11 @@ already gave on 1 January 2027:
 | Step 5 | F7. Background expiry job | No: completes the approved option C |
 | Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
 | Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
+| Step 8 | Moyasar payment gateway, in test mode | **Yes: Step 1 payment table** |
 
 Mohamed set the order of F1 to F6. The places of F7, F8 and the local connections
-rule, and the step numbers from 4 on, are proposals.
+rule, and the step numbers from 4 to 7, are proposals. Step 8 is not one of the
+findings. Mohamed asked for it on the same day.
 
 ## Before Step 3
 
@@ -104,6 +106,8 @@ rule, and the step numbers from 4 on, are proposals.
     resource row lock (`FOR NO KEY UPDATE`) as creation.
   - Confirmation refuses a hold that has expired.
   - Endpoints to get one booking and to list the availability of a resource.
+  - The interface between bookings and payment gateways, with the mock as its first
+    implementation.
 - **Reason:** the lock rule was designed in Step 2, but it is not implemented or
   tested for anything except creation.
 - **Design change:**
@@ -116,6 +120,20 @@ rule, and the step numbers from 4 on, are proposals.
     structure. The 404 structure also needs the type `booking`.
   - **Expired holds.** Until F7 runs, and between its runs, an expired hold still
     reads `PENDING`. Availability must count its time as free.
+- **Decided:** the payments module works with any payment gateway, and adding one does
+  not change the booking logic.
+- **Proposal for the interface:**
+  - Booking logic uses only the interface. It never names a gateway or sees a
+    gateway's own statuses, errors or data.
+  - Each gateway is one implementation inside the payments module, chosen by a
+    setting.
+  - It covers what bookings need: start a payment, read its state, collect the money
+    and give it back. Not every gateway can reserve an amount first and collect it
+    later, so an implementation must say whether it can.
+  - A gateway is never called while the resource lock is held. A slow gateway would
+    block every booking of that resource.
+  - One shared set of tests runs against every implementation, starting with the
+    mock.
 - **Tests that prove it:** confirmation racing a new booking for the same expired
   hold, confirmation racing cancellation, and confirmation of an expired hold.
 - **Current direction:** an expired hold is refused with 409 and its own error code,
@@ -130,7 +148,14 @@ rule, and the step numbers from 4 on, are proposals.
     such as confirming a cancelled one.
   - What confirms a payment while payments are a mock, and where the amount comes
     from. Resources have no price.
-  - What happens to a payment that succeeds after its hold has expired.
+  - What happens when a customer pays after the hold has expired. This shapes the
+    interface, so it is decided in this step and not in Step 8:
+    - **Reserve first (recommended):** reserve the amount, confirm the booking, then
+      collect. If the hold has expired, release the amount, so the customer is never
+      charged. Collecting can still fail after the booking is confirmed, and that
+      case needs a rule. Not every gateway supports this.
+    - **Charge, then refund:** works with more gateways, but the customer is charged
+      and waits for the money to come back.
   - Which statuses can be cancelled, and what a repeated confirmation or
     cancellation answers.
   - Whether reading one booking shows an expired hold as `PENDING` or `EXPIRED`.
@@ -237,6 +262,7 @@ rule, and the step numbers from 4 on, are proposals.
     handling of that database error. **The startup check from F2 must change in the
     same step.**
   - The Step 3 endpoints need ownership checks.
+  - Step 8 adds an endpoint that a payment gateway calls without a user.
   - 401 and 403 need their own error structures.
 - **Decisions:**
   - How users sign in.
@@ -267,9 +293,41 @@ rule, and the step numbers from 4 on, are proposals.
   - Whether the rate limiter uses Redis, which would be its first use in the
     application, and what happens when Redis is down.
 
+## Step 8: Moyasar payment gateway
+
+- **Work:** a Moyasar implementation of the interface from Step 3, in test mode with
+  Mohamed's sandbox account. The mock stays for the automated tests.
+- **Reason:** the project includes real payments through Moyasar, and a second
+  implementation shows that the interface does not depend on one gateway.
+- **Why here:** Moyasar reports payments by calling an address that it can reach from
+  the internet (a webhook). The deployment gate forbids one until F5 and F6 are done.
+- **Design change, to the Step 1 payment table:** it has no column for the gateway or
+  for the gateway's own payment id, and its statuses are only `PENDING`, `SUCCEEDED`
+  and `FAILED`. It cannot show an amount that is reserved, released or refunded. The
+  Step 3 plan decides which of these columns and statuses are added then.
+- **Notes:**
+  - **Keys.** They are kept only in the local `.env` and read through
+    `src/core/secrets/`. They are never committed, logged or sent in a chat.
+  - **Card data.** The customer's device sends it directly to Moyasar. It must never
+    pass through this API.
+  - **Live payments** are not part of this step. They need their own decision.
+  - **Webhook.** Moyasar calls it without a user, so F5 must leave room for an
+    endpoint that checks the webhook's secret instead. The same event can arrive more
+    than once. The amount, currency and state are checked with Moyasar before a
+    booking is confirmed.
+  - **Lost webhooks.** Moyasar retries a failed delivery 5 times and then drops it.
+    Payments that stay open must also be checked by asking Moyasar for their state.
+  - **Reserved amounts.** On Mada cards they must be collected or released within 14
+    days. A hold lasts minutes, so this matters only if collecting or releasing fails.
+- **Decisions:**
+  - How customers pay: which payment methods, and which Moyasar form or page.
+  - How often open payments are checked.
+- **Sources**, read on 1 January 2027 and to be checked again when the step is planned:
+  [payment operations](https://docs.moyasar.com/guides/payment-operations) and
+  [webhooks](https://docs.moyasar.com/api/other/webhooks/webhook-reference).
+
 ## Not scheduled yet
 
-These were planned earlier, and the review did not place them:
+This was planned earlier, and the review did not place it:
 
 - The Kafka consumer that handles repeated events safely
-- The Moyassar payment gateway, which replaces the mock
