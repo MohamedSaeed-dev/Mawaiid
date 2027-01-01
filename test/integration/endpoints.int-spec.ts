@@ -263,6 +263,72 @@ describe('HTTP endpoints', () => {
     });
   });
 
+  describe('GET /bookings/:id/history', () => {
+    /** Saves an event as the consumer does. Its minute sets recordedAt. */
+    const saveEvent = async (
+      bookingId: string,
+      eventType: string,
+      sequence: bigint,
+      minute: string,
+    ): Promise<void> => {
+      await prisma.client.orm.public.BookingHistory.create({
+        eventId: randomUUID(),
+        bookingId,
+        eventType,
+        sequence,
+        recordedAt: new Date(`2029-01-01T10:${minute}:00Z`),
+      });
+    };
+
+    it('lists the events by sequence, whatever their arrival or time', async () => {
+      const id = await hold();
+      await saveEvent(id, 'booking.cancelled', 10n, '01');
+      await saveEvent(id, 'booking.created', 8n, '00');
+      await saveEvent(id, 'booking.confirmed', 9n, '02');
+      const response = await get(`/bookings/${id}/history`);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        success: true,
+        statusCode: 200,
+        data: {
+          bookingId: id,
+          events: [
+            {
+              type: 'booking.created',
+              recordedAt: '2029-01-01T10:00:00.000Z',
+            },
+            {
+              type: 'booking.confirmed',
+              recordedAt: '2029-01-01T10:02:00.000Z',
+            },
+            {
+              type: 'booking.cancelled',
+              recordedAt: '2029-01-01T10:01:00.000Z',
+            },
+          ],
+        },
+      });
+    });
+
+    it('answers 200 with an empty list before the first event arrives', async () => {
+      const id = await hold();
+      const response = await get(`/bookings/${id}/history`);
+      expect(response.statusCode).toBe(200);
+      expect(response.json().data).toEqual({ bookingId: id, events: [] });
+    });
+
+    it('leaves out the events of other bookings', async () => {
+      const id = await hold();
+      const other = await hold({
+        startsAt: '2030-01-01T12:00:00Z',
+        endsAt: '2030-01-01T13:00:00Z',
+      });
+      await saveEvent(other, 'booking.created', 1n, '00');
+      const response = await get(`/bookings/${id}/history`);
+      expect(response.json().data.events).toEqual([]);
+    });
+  });
+
   describe('POST /bookings/:id/payments', () => {
     it('answers 201, then 200 with the same payment', async () => {
       const id = await hold();
@@ -372,6 +438,7 @@ describe('HTTP endpoints', () => {
 
   describe.each([
     ['GET', ''],
+    ['GET', '/history'],
     ['POST', '/payments'],
     ['POST', '/confirm'],
     ['POST', '/cancel'],
