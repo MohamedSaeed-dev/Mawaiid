@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d3e40338ec9913de178f08445709a200463259d91215ad25ec6b0c306018d2ac'>;
+  StorageHashBase<'85d24c1cb745d0ada0bef71d37a144f290128854e91b478f0a29d8cee3e1fc53'>;
 export type ExecutionHash =
   ExecutionHashBase<'2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c'>;
 export type ProfileHash =
@@ -371,6 +371,14 @@ export namespace Models {
     resource: public_Resource;
     readonly [RelationKeys]?: 'payments' | 'resource';
   };
+  export type public_BookingHistory = {
+    bookingId: FieldOutputTypes['public']['BookingHistory']['bookingId'];
+    eventId: FieldOutputTypes['public']['BookingHistory']['eventId'];
+    eventType: FieldOutputTypes['public']['BookingHistory']['eventType'];
+    recordedAt: FieldOutputTypes['public']['BookingHistory']['recordedAt'];
+    sequence: FieldOutputTypes['public']['BookingHistory']['sequence'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_OutboxEvent = {
     aggregateId: FieldOutputTypes['public']['OutboxEvent']['aggregateId'];
     aggregateType: FieldOutputTypes['public']['OutboxEvent']['aggregateType'];
@@ -414,6 +422,7 @@ export namespace Models {
 export declare const models: {
   public: {
     Booking: Models.public_Booking;
+    BookingHistory: Models.public_BookingHistory;
     OutboxEvent: Models.public_OutboxEvent;
     Payment: Models.public_Payment;
     Resource: Models.public_Resource;
@@ -531,6 +540,52 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly booking_history: {
+              columns: {
+                readonly booking_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly event_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly event_type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly recorded_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly sequence: {
+                  readonly dataType: 'pg/int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['event_id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'booking_history_booking_order_682f0c48';
+                  readonly prefix: 'booking_history_booking_order';
+                  readonly columns: readonly ['booking_id', 'sequence'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
             };
             readonly outbox_event: {
               columns: {
@@ -815,6 +870,10 @@ type ContractBase = Omit<
   readonly targetFamily: 'sql';
   readonly roots: {
     readonly booking: { readonly namespace: 'public' & NamespaceId; readonly model: 'Booking' };
+    readonly booking_history: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'BookingHistory';
+    };
     readonly outbox_event: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'OutboxEvent';
@@ -923,6 +982,46 @@ type ContractBase = Omit<
                 readonly startsAt: { readonly column: 'starts_at' };
                 readonly status: { readonly column: 'status' };
                 readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly BookingHistory: {
+            readonly fields: {
+              readonly bookingId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly eventId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly eventType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly recordedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'booking_history';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly bookingId: { readonly column: 'booking_id' };
+                readonly eventId: { readonly column: 'event_id' };
+                readonly eventType: { readonly column: 'event_type' };
+                readonly recordedAt: { readonly column: 'recorded_at' };
+                readonly sequence: { readonly column: 'sequence' };
               };
             };
           };

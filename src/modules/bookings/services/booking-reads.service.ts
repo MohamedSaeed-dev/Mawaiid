@@ -5,6 +5,7 @@ import {
   BookingNotFoundError,
   ResourceNotFoundError,
 } from '../errors/booking.errors';
+import type { BookingHistoryEvent } from '../interfaces/booking-history-event.interface';
 import type { BookingTimes } from '../interfaces/booking-times.interface';
 import { asShown, hasLapsed } from '../rules/hold-rules';
 import type { Booking } from '../types/booking.type';
@@ -26,6 +27,25 @@ export class BookingReadsService {
     }).first();
     if (!booking) throw new BookingNotFoundError(id);
     return asShown(booking, now);
+  }
+
+  /**
+   * What happened to the booking, in order. Events arrive through Kafka, so the
+   * newest can be missing for a moment, and the list can even be empty.
+   */
+  async findHistory(bookingId: string): Promise<BookingHistoryEvent[]> {
+    const { orm } = this.prisma.client;
+    const booking = await orm.public.Booking.where({ id: bookingId }).first();
+    if (!booking) throw new BookingNotFoundError(bookingId);
+
+    // recordedAt can disagree with the real order, and sequence cannot.
+    const events = await orm.public.BookingHistory.where({ bookingId })
+      .orderBy((event) => event.sequence.asc())
+      .all();
+    return events.map(({ eventType, recordedAt }) => ({
+      type: eventType,
+      recordedAt,
+    }));
   }
 
   /**

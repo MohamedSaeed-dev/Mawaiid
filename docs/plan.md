@@ -1,8 +1,8 @@
 # Plan after Step 2
 
-**Built so far:** the workflow of F1, F2, the local connections rule, and Step 3 (F8
-and F3). This file schedules the work that comes after Step 2 (booking creation). `README.md`
-describes what exists.
+**Built so far:** the workflow of F1, F2, the local connections rule, Step 3 (F8 and
+F3) and Step 4 (F4). This file schedules the work that comes after Step 2 (booking
+creation). `README.md` describes what exists.
 
 Mohamed's review of Steps 1 and 2 on 1 January 2027 produced eight findings. They
 keep their numbers here, F1 to F8. The reasons are from that review. The notes on
@@ -24,12 +24,12 @@ already gave on 1 January 2027:
 | Before Step 3, with F2 | Local connections only (built, see the deployment gate) | Small: Step 1 startup |
 | Step 3 | F8. Random delay between deadlock retries (built) | Small: Step 2 retries |
 | Step 3 | F3. Complete the booking lifecycle (built) | **Yes: Step 2 locking code and error answers** |
-| Step 4 | F4. Outbox publisher, safe with several instances, with retention | **Probably: Step 1 outbox table** |
+| Step 4 | F4. Outbox publisher, safe with several instances, with retention (built) | **Yes: Step 1 outbox table** |
 | Step 5 | F7. Background job: mark expired holds | No: completes the approved option C |
 | Step 5, required before Step 8 | Background job: payment reconciliation | No: uses the Step 3 lifecycle |
 | Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
 | Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
-| After Step 7 | Monitoring | Small: answers without the envelope, and possibly the outbox table |
+| After Step 7 | Monitoring | Small: answers without the envelope, and a request id in the outbox table |
 | After monitoring | Load test, first run on a development machine | No, unless the results call for it |
 | After the load test | Deployment, then the load test again on the server | Small: how the application is configured and started |
 | Step 8, after deployment | Moyasar payment gateway, in test mode | No: Step 3 changed the payment table |
@@ -158,48 +158,50 @@ any money and must say so.
 
 ### F4. Safe with several instances, with retention
 
-- **Work:**
-  - Publish outbox events to Kafka. From the start, each instance claims its rows
-    with `SELECT ... FOR UPDATE SKIP LOCKED` or an equivalent.
-  - Delete or archive published events after a defined period.
+- **Built:** outbox events are sent to Kafka in order for each resource, with any number
+  of application instances. Published events are deleted after 7 days. A consumer keeps
+  the history of each booking, and `GET /bookings/:id/history` returns it. `README.md`
+  describes them.
 - **Reason:** several instances must not publish the same rows at the same time, and
   the table must not grow without bound.
-- **Design change, probable, to the Step 1 outbox table:**
-  - **Order of events.** `created_at` is the time the transaction started, before it
-    waited for the resource lock. Events of one resource can therefore have times
-    that disagree with the order in which they happened. The index for unpublished
-    events uses this column too. The direction below replaces it with a sequence.
-  - **Resource.** The table stores the booking id, and the resource id only inside
-    the payload. Ordering and partitioning by resource probably need it as a column.
-  - **Claiming.** A claim that outlives its transaction needs new columns.
-  - **Retention.** Finding old published events may need an index, and archiving
-    needs somewhere to put them.
-- **Notes:**
-  - `SKIP LOCKED` does not keep events in order. Two instances can claim two events
-    of one booking and publish the later one first.
-  - A crash after publishing and before marking the event publishes it again, so
-    consumers must tolerate repeats.
-  - Retention never touches an unpublished event.
-- **Current direction:**
-  - A sequence column that always increases is added to the outbox table, and the
-    publisher orders events by it.
-  - Order is guaranteed for each resource, not across all resources.
-  - The Kafka partition key is `resourceId`.
-- **What the direction requires:**
-  - Within one resource the sequence matches the real order only while every event is
-    recorded under the resource lock. Creation does this, and Steps 3 and 5 must too.
-  - Across resources, a lower number can be committed after a higher one. The
-    publisher must look for unpublished events, and never continue from the last
-    number it saw, or it would miss events.
-  - Claiming must keep one resource's events with one instance at a time. An event
-    that fails to publish must also hold back the later events of its resource.
-  - Events recorded before the column exists need numbers in a sensible order.
-- **Decisions:**
-  - How an instance claims the events of a resource.
-  - Hold the row locks while sending to Kafka, or claim rows for a limited time.
-  - Whether an event also stores the id of the request that caused it. Monitoring needs
-    it to follow a request into Kafka, and adding it later means another migration.
-  - Retention period, and delete or archive.
+- **Design change, to the Step 1 outbox table:** it has a sequence number, the resource,
+  and the attempts and next attempt time of an event that Kafka refused. `created_at`
+  did not give a safe order, because it is the time the transaction started, before it
+  waited for the resource lock.
+- **Decided** on 1 January 2027:
+  1. An instance locks the first unpublished event of each resource, and skips
+     resources that another instance holds.
+  2. It keeps those row locks while it sends, for at most 10 seconds. They are on outbox
+     rows only, so a slow Kafka never delays a booking.
+  3. An event that Kafka refuses holds back only its own resource, and is retried with
+     growing delays.
+  4. Confluent's client replaces kafkajs.
+  5. Kafka moves from 3.9.2 to 4.3.2.
+  6. All booking events use one topic, `booking-events`, with 6 partitions.
+  7. The publisher runs inside the API process and looks for events every second.
+  8. Published events are deleted after 7 days. They are not archived.
+  9. An event does not store a request id yet. Monitoring adds it.
+  10. The consumer was built in this step, because otherwise nothing would read the
+      events.
+- **Promise to consumers:**
+  - Every event arrives at least once.
+  - The first arrivals of one resource's events are in order. There is no order across
+    resources.
+  - A repeat can arrive late, even after newer events. The event id shows that it is
+    one.
+- **Rules for later steps:**
+  - Record every event while the resource is locked. Otherwise its sequence number does
+    not match the real order. Step 5 must do this too.
+  - Never continue from the last sequence number seen. Across resources, a lower number
+    can be committed after a higher one.
+- **Known limits:**
+  - The history can be behind the booking. Bookings whose events Kafka no longer had
+    when the consumer first ran have an incomplete one.
+  - Until Step 5, a hold that nobody touches after it lapsed has no `booking.expired`
+    event, although the API shows it as `EXPIRED`.
+  - Events say nothing about a user, because bookings have no owner yet. Step 6 decides
+    what they may say.
+- **Until F5:** anyone who can reach the API and knows a booking id can read its history.
 
 ## Step 5: background job
 
@@ -323,7 +325,8 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
 - **Design change, small:**
   - Metrics tools expect their own text format, so a metrics endpoint cannot use the
     answer envelope. That rule needs a written exception.
-  - Following a request into Kafka needs its id in the outbox. Step 4 decides this.
+  - Following a request into Kafka needs its id in the outbox, which is a new column.
+    Step 4 left it to this step, so that one design covers the whole path.
 - **Notes:**
   - The health endpoint is called without a user, so F5 and the rate limit of F6 must
     leave room for it.
@@ -445,11 +448,3 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
 - **Sources**, read on 1 January 2027 and to be checked again when the step is planned:
   [payment operations](https://docs.moyasar.com/guides/payment-operations) and
   [webhooks](https://docs.moyasar.com/api/other/webhooks/webhook-reference).
-
-## Not scheduled yet
-
-This was planned earlier, and the review did not place it:
-
-- The Kafka consumer that handles repeated events safely. Without it, the live
-  application publishes events that nothing reads. Whether it belongs before the finish
-  line is a decision for Mohamed.

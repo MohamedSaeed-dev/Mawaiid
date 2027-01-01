@@ -17,6 +17,10 @@ import {
   type BookingHeadersDto,
 } from '../dtos/booking-headers.dto';
 import {
+  bookingHistoryResponseSchema,
+  type BookingHistoryResponseDto,
+} from '../dtos/booking-history-response.dto';
+import {
   bookingResponseSchema,
   type BookingResponseDto,
 } from '../dtos/booking-response.dto';
@@ -66,6 +70,14 @@ export class BookingsController {
     @Param({ schema: idParamsSchema }) { id }: IdParamsDto,
   ): Promise<BookingResponseDto> {
     return this.reads.find(id);
+  }
+
+  @Get(':id/history')
+  @SerializeOptions({ schema: bookingHistoryResponseSchema })
+  async readHistory(
+    @Param({ schema: idParamsSchema }) { id }: IdParamsDto,
+  ): Promise<BookingHistoryResponseDto> {
+    return { bookingId: id, events: await this.reads.findHistory(id) };
   }
 
   /** Answers 201 for a new payment, and 200 for one that is already open. */

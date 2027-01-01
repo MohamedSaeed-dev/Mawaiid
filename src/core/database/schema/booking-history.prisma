@@ -1,0 +1,18 @@
+// use prisma-8
+
+// One event of a booking, as the consumer read it from Kafka. The booking itself
+// keeps only its latest status.
+model BookingHistory {
+  // The event's id is the key, so an event that Kafka delivers again adds nothing.
+  eventId    Uuid     @id @map("event_id")
+  // Not a foreign key: an event describes the past, whatever exists now.
+  bookingId  Uuid     @map("booking_id")
+  eventType  String   @map("event_type")
+  // The order of the events. A repeat can arrive after newer events, so neither
+  // the order of arrival nor recordedAt is the real order.
+  sequence   BigInt
+  recordedAt DateTime @map("recorded_at")
+
+  @@index([bookingId, sequence], name: "booking_history_booking_order")
+  @@map("booking_history")
+}
