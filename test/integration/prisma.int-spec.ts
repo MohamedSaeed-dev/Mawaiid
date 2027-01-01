@@ -4,12 +4,13 @@ import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
 import { SecretsModule } from '../../src/core/secrets/secrets.module';
 import { testDatabaseUrl } from './database';
+import { testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
 
 const buildModule = (databaseUrl: string): Promise<TestingModule> =>
   Test.createTestingModule({ imports: [SecretsModule, PrismaModule] })
     .overrideProvider(Secrets)
-    .useValue(new Secrets(3000, databaseUrl, 15, 'mock'))
+    .useValue(new Secrets(3000, databaseUrl, 15, 'mock', testKafkaBrokers()))
     .compile();
 
 describe('PrismaService', () => {

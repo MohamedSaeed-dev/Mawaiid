@@ -21,7 +21,11 @@ event streaming and the transactional Outbox pattern.
   - Money is reserved first, and collected after the booking is confirmed.
   - A hold that has expired is never confirmed, and its money is returned.
   - If a gateway call fails halfway, repeating the request finishes the work.
-- An empty module for events.
+- An events module that can send an event to Kafka. Nothing uses it yet.
+  - It creates the topic `booking-events` when it first connects, with 6 partitions and
+    messages kept for 7 days.
+  - Events of one resource go to the same partition, so Kafka keeps their order.
+  - Kafka has 10 seconds to confirm an event.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
@@ -31,8 +35,8 @@ event streaming and the transactional Outbox pattern.
 - A GitHub Actions workflow that runs the static checks, the build and all tests on
   every pull request.
 
-The application does not connect to Redis or Kafka yet, so recorded events are not
-published.
+The application does not use Redis yet. It does not send recorded events to Kafka yet
+either.
 
 ## Tech stack
 
@@ -41,7 +45,7 @@ published.
 | API | NestJS 12 on its Node adapter (`node:http`, no Express), TypeScript (strict mode), Zod |
 | Database | PostgreSQL 18, Prisma 8 |
 | Cache | Redis 8 (runs in Docker, not used yet) |
-| Events | Kafka 4.3 in KRaft mode, Confluent's JavaScript client (used only by a test so far) |
+| Events | Kafka 4.3 in KRaft mode, Confluent's JavaScript client |
 | Tests | Jest |
 
 ## API

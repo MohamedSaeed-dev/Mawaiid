@@ -10,7 +10,14 @@ export class Secrets {
     readonly bookingHoldMinutes: number,
     /** Which gateway handles new payments. */
     readonly paymentGateway: PaymentGatewayName,
+    /** The addresses of the Kafka brokers, each as host:port. */
+    readonly kafkaBrokers: readonly string[],
   ) {}
+}
+
+function isBrokerAddress(address: string): boolean {
+  const port = Number(/^[^\s:/]+:(\d{1,5})$/.exec(address)?.[1]);
+  return port >= 1 && port <= 65535;
 }
 
 /** Reads and checks every setting, and reports all problems at once. */
@@ -46,9 +53,22 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     );
   }
 
+  const kafkaBrokers = (env['KAFKA_BROKERS'] ?? '')
+    .split(',')
+    .map((address) => address.trim());
+  if (!kafkaBrokers.every(isBrokerAddress)) {
+    problems.push('KAFKA_BROKERS must be a comma-separated list of host:port');
+  }
+
   // Names the settings but never prints their values, which may be secret.
   if (problems.length > 0 || !paymentGateway) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
   }
-  return new Secrets(port, databaseUrl, bookingHoldMinutes, paymentGateway);
+  return new Secrets(
+    port,
+    databaseUrl,
+    bookingHoldMinutes,
+    paymentGateway,
+    kafkaBrokers,
+  );
 }

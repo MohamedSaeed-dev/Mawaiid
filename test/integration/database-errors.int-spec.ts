@@ -5,6 +5,7 @@ import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
 import { SecretsModule } from '../../src/core/secrets/secrets.module';
 import { testDatabaseUrl } from './database';
+import { testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
 
 // Booking creation decides what to answer from these codes, so they must reach
@@ -18,7 +19,9 @@ describe('PostgreSQL errors through Prisma', () => {
       imports: [SecretsModule, PrismaModule],
     })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), 15, 'mock'))
+      .useValue(
+        new Secrets(3000, testDatabaseUrl(), 15, 'mock', testKafkaBrokers()),
+      )
       .compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
