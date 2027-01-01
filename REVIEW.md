@@ -12,6 +12,7 @@ Check every change against these rules before it is merged.
 - Services, controllers, business rules, error classes and unit tests are in
   their module's `services/`, `controllers/`, `rules/`, `errors/` and `tests/`
   folders.
+- DTOs are in their module's `dtos/` folder and are defined with Zod.
 - Interfaces, types, enums and constants are in their module's `interfaces/`,
   `types/`, `enums/` and `constants/` folders. Shared ones are in the same folders under `src/common/`.
   Services and controllers import them and declare none.
@@ -30,6 +31,8 @@ Check every change against these rules before it is merged.
 - TypeScript strict mode stays on, with no `any`.
 - Core logic has unit tests. Rules that the database enforces have integration
   tests.
+- Every API answer is in the shared envelope. Each status code has its own
+  structure, defined in `src/common/dtos/error-envelope.dto.ts` for errors.
 - There are no placeholder TODOs and no code for a later step.
 - Secrets are read only through `src/core/secrets/`, and are never logged or
   committed.

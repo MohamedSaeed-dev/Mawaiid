@@ -8,10 +8,14 @@ export function assertValidLength({ startsAt, endsAt }: BookingTimes): void {
   const length = endsAt.getTime() - startsAt.getTime();
   // Written so that an invalid date, whose time is NaN, is rejected too.
   if (!(length > 0)) {
-    throw new InvalidBookingTimesError('The end must be after the start');
+    throw new InvalidBookingTimesError(
+      'endsAt',
+      'The end must be after the start',
+    );
   }
   if (length > MAX_BOOKING_HOURS * 60 * 60 * 1000) {
     throw new InvalidBookingTimesError(
+      'endsAt',
       `A booking can last at most ${MAX_BOOKING_HOURS} hours`,
     );
   }
@@ -19,7 +23,10 @@ export function assertValidLength({ startsAt, endsAt }: BookingTimes): void {
 
 export function assertStartsInFuture(startsAt: Date, now: Date): void {
   if (startsAt <= now) {
-    throw new InvalidBookingTimesError('The start must be in the future');
+    throw new InvalidBookingTimesError(
+      'startsAt',
+      'The start must be in the future',
+    );
   }
 }
 

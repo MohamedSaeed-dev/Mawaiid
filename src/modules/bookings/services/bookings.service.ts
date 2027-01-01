@@ -57,12 +57,12 @@ export class BookingsService {
           throw new BookingBusyError(error);
         }
         if (violatesConstraint(error, NO_OVERLAP_CONSTRAINT)) {
-          throw new TimeTakenError();
+          throw new TimeTakenError(request);
         }
         // The lock makes requests for one resource take turns, so this is a
         // simultaneous request that used the key on another resource.
         if (violatesConstraint(error, IDEMPOTENCY_KEY_CONSTRAINT)) {
-          throw new IdempotencyKeyReusedError();
+          throw new IdempotencyKeyReusedError(request.idempotencyKey);
         }
         throw error;
       }
@@ -81,7 +81,7 @@ export class BookingsService {
     }).first();
     if (original) {
       if (!isSameRequest(original, request)) {
-        throw new IdempotencyKeyReusedError();
+        throw new IdempotencyKeyReusedError(request.idempotencyKey);
       }
       return { booking: original, created: false };
     }
@@ -117,7 +117,7 @@ export class BookingsService {
     const resource = await tx.orm.public.Resource.where({ id })
       .forNoKeyUpdate()
       .first();
-    if (!resource) throw new ResourceNotFoundError();
+    if (!resource) throw new ResourceNotFoundError(id);
   }
 
   /**

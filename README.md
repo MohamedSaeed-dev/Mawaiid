@@ -5,14 +5,15 @@ event streaming and the transactional Outbox pattern.
 
 ## What exists today
 
-- A NestJS application that connects to PostgreSQL when it starts. It has no
-  endpoints yet.
-- The logic that creates a booking. It holds the time for 15 minutes by default
-  and records an event in the outbox table in the same transaction.
+- A NestJS application with two endpoints, `POST /resources` and
+  `POST /bookings`. There is no authentication, so run it only on a development
+  machine.
+- Booking creation. It holds the time for 15 minutes by default and records an
+  event in the outbox table in the same transaction.
   - Requests for the same resource take turns, so only one can get a given time.
   - A repeated request with the same idempotency key returns the original booking.
   - An expired hold is released when a new booking needs its time.
-- Empty modules for resources, payments and events.
+- Empty modules for payments and events.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
@@ -26,11 +27,82 @@ table only, with no payment gateway.
 
 | Part | Technology |
 | --- | --- |
-| API | NestJS 12 on its Node adapter (`node:http`, no Express), TypeScript (strict mode) |
+| API | NestJS 12 on its Node adapter (`node:http`, no Express), TypeScript (strict mode), Zod |
 | Database | PostgreSQL 18, Prisma 8 |
 | Cache | Redis 8 (runs in Docker, not used yet) |
 | Events | Kafka 3.9 in KRaft mode, kafkajs (used only by a test so far) |
 | Tests | Jest |
+
+## API
+
+Requests and responses are JSON. Times are ISO 8601 with a UTC offset.
+
+`POST /resources` takes a `name` and answers 201 with the new resource.
+
+`POST /bookings` needs an `Idempotency-Key` header with a UUID that is new for each
+booking. To retry a request, send it again with the same key.
+
+```http
+POST /bookings
+Content-Type: application/json
+Idempotency-Key: 3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90
+
+{
+  "resourceId": "0197a000-0000-7000-8000-00000000000a",
+  "startsAt": "2030-01-01T10:00:00+03:00",
+  "endsAt": "2030-01-01T11:00:00+03:00"
+}
+```
+
+Every answer has the same envelope. A successful one carries `data`:
+
+```json
+{
+  "success": true,
+  "statusCode": 201,
+  "data": {
+    "id": "01a2d26a-1c14-7dd4-9768-7db104a821b5",
+    "resourceId": "0197a000-0000-7000-8000-00000000000a",
+    "startsAt": "2030-01-01T07:00:00.000Z",
+    "endsAt": "2030-01-01T08:00:00.000Z",
+    "status": "PENDING",
+    "expiresAt": "2027-01-01T18:16:39.054Z",
+    "createdAt": "2027-01-01T18:01:39.017Z"
+  }
+}
+```
+
+A failed one carries `error`, and each status code has its own `details`:
+
+```json
+{
+  "success": false,
+  "statusCode": 409,
+  "error": {
+    "code": "TIME_TAKEN",
+    "message": "The requested time is already taken",
+    "details": {
+      "resourceId": "0197a000-0000-7000-8000-00000000000a",
+      "startsAt": "2030-01-01T07:00:00.000Z",
+      "endsAt": "2030-01-01T08:00:00.000Z"
+    }
+  }
+}
+```
+
+| Status | When | `error.code` | `error.details` |
+| --- | --- | --- | --- |
+| 201 | The resource or booking was created | | |
+| 200 | A booking request was repeated: the original booking in its current state | | |
+| 400 | The input is invalid, the start is not in the future, or the booking is longer than 24 hours | `INVALID_REQUEST` | `fields`: a list of `field` and `message` |
+| 404 | The resource or route does not exist | `NOT_FOUND` | `type` (`resource` or `route`) and `id` |
+| 409 | The time is taken | `TIME_TAKEN` | `resourceId`, `startsAt` and `endsAt` |
+| 422 | The key was already used for a different request | `IDEMPOTENCY_KEY_REUSED` | `idempotencyKey` |
+| 500 | Something unexpected failed. The cause is only logged | `INTERNAL_ERROR` | `null` |
+| 503 | The resource is busy | `BUSY` | `retryAfterSeconds`, also in the `Retry-After` header |
+
+Any other refusal, such as 413 for a body that is too large, has the code
+`REQUEST_REFUSED` and no details.
 
 ## Project structure
 
@@ -39,6 +111,7 @@ table only, with no payment gateway.
 | `src/core/database` | Everything about Prisma: module, service, one schema file per model, migrations |
 | `src/core/secrets` | Reads and checks the environment settings |
 | `src/modules` | The business modules |
+| `src/common` | Code shared by the modules, such as the response envelope |
 | `test/integration` | Tests that need the Docker services |
 
 ## Run it locally
