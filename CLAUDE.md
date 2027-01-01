@@ -34,7 +34,7 @@ constants are in `interfaces/`, `types/`, `enums/` and `constants/`, never
 inside a service or controller. Shared ones go under `src/common/`.
 
 Create a folder when its first real code arrives. Today `core/` has `database`
-and `secrets`, and `common/` does not exist yet.
+and `secrets`.
 
 ## Commands
 
@@ -71,3 +71,7 @@ Express. Tests must pass `new NodeAdapter()` to `createNestApplication()`.
 `AppModule` validates every parameter that has a schema, such as
 `@Body({ schema })`, and every response with `@SerializeOptions({ schema })`. A
 parameter without a schema is not validated.
+
+Every answer is in one envelope. `SuccessEnvelopeInterceptor` wraps what a
+controller returns, and `ErrorEnvelopeFilter` wraps errors. A new error status
+needs its own structure in `src/common/dtos/error-envelope.dto.ts`.

@@ -1,5 +1,5 @@
 import { createBookingSchema } from '../dtos/create-booking.dto';
-import { idempotencyKeySchema } from '../dtos/idempotency-key.dto';
+import { bookingHeadersSchema } from '../dtos/booking-headers.dto';
 
 describe('createBookingSchema', () => {
   const body = {
@@ -31,13 +31,17 @@ describe('createBookingSchema', () => {
   });
 });
 
-describe('idempotencyKeySchema', () => {
-  it('accepts a UUID', () => {
+describe('bookingHeadersSchema', () => {
+  it('keeps only the idempotency key', () => {
     const key = '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90';
-    expect(idempotencyKeySchema.parse(key)).toBe(key);
+    expect(
+      bookingHeadersSchema.parse({ 'idempotency-key': key, host: 'localhost' }),
+    ).toEqual({ 'idempotency-key': key });
   });
 
-  it.each([undefined, '', 'order-1'])('rejects %p', (key) => {
-    expect(idempotencyKeySchema.safeParse(key).success).toBe(false);
+  it.each([undefined, '', 'order-1'])('rejects the key %p', (key) => {
+    expect(
+      bookingHeadersSchema.safeParse({ 'idempotency-key': key }).success,
+    ).toBe(false);
   });
 });

@@ -8,7 +8,11 @@ import {
   UseFilters,
 } from '@nestjs/common';
 import type { NodeResponse } from '@nestjs/platform-node';
-import { IdempotencyKey } from '../decorators/idempotency-key.decorator';
+import { RequestHeaders } from '../../../common/decorators/request-headers.decorator';
+import {
+  bookingHeadersSchema,
+  type BookingHeadersDto,
+} from '../dtos/booking-headers.dto';
 import {
   bookingResponseSchema,
   type BookingResponseDto,
@@ -17,7 +21,6 @@ import {
   createBookingSchema,
   type CreateBookingDto,
 } from '../dtos/create-booking.dto';
-import { idempotencyKeySchema } from '../dtos/idempotency-key.dto';
 import { BookingErrorFilter } from '../filters/booking-error.filter';
 import { BookingsService } from '../services/bookings.service';
 
@@ -31,12 +34,13 @@ export class BookingsController {
   @SerializeOptions({ schema: bookingResponseSchema })
   async create(
     @Body({ schema: createBookingSchema }) body: CreateBookingDto,
-    @IdempotencyKey({ schema: idempotencyKeySchema }) idempotencyKey: string,
+    @RequestHeaders({ schema: bookingHeadersSchema })
+    headers: BookingHeadersDto,
     @Res({ passthrough: true }) response: NodeResponse,
   ): Promise<BookingResponseDto> {
     const { booking, created } = await this.bookings.create({
       ...body,
-      idempotencyKey,
+      idempotencyKey: headers['idempotency-key'],
     });
     if (!created) response.status(HttpStatus.OK);
     return booking;

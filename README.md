@@ -54,15 +54,55 @@ Idempotency-Key: 3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90
 }
 ```
 
-| Answer | When |
-| --- | --- |
-| 201 | The booking was created |
-| 200 | The request was repeated: the original booking in its current state |
-| 400 | The input is invalid, the start is not in the future, or the booking is longer than 24 hours |
-| 404 | The resource does not exist |
-| 409 | The time is taken |
-| 422 | The key was already used for a different request |
-| 503 | The resource is busy. `Retry-After` says how many seconds to wait |
+Every answer has the same envelope. A successful one carries `data`:
+
+```json
+{
+  "success": true,
+  "statusCode": 201,
+  "data": {
+    "id": "01a2d26a-1c14-7dd4-9768-7db104a821b5",
+    "resourceId": "0197a000-0000-7000-8000-00000000000a",
+    "startsAt": "2030-01-01T07:00:00.000Z",
+    "endsAt": "2030-01-01T08:00:00.000Z",
+    "status": "PENDING",
+    "expiresAt": "2027-01-01T18:16:39.054Z",
+    "createdAt": "2027-01-01T18:01:39.017Z"
+  }
+}
+```
+
+A failed one carries `error`, and each status code has its own `details`:
+
+```json
+{
+  "success": false,
+  "statusCode": 409,
+  "error": {
+    "code": "TIME_TAKEN",
+    "message": "The requested time is already taken",
+    "details": {
+      "resourceId": "0197a000-0000-7000-8000-00000000000a",
+      "startsAt": "2030-01-01T07:00:00.000Z",
+      "endsAt": "2030-01-01T08:00:00.000Z"
+    }
+  }
+}
+```
+
+| Status | When | `error.code` | `error.details` |
+| --- | --- | --- | --- |
+| 201 | The resource or booking was created | | |
+| 200 | A booking request was repeated: the original booking in its current state | | |
+| 400 | The input is invalid, the start is not in the future, or the booking is longer than 24 hours | `INVALID_REQUEST` | `fields`: a list of `field` and `message` |
+| 404 | The resource or route does not exist | `NOT_FOUND` | `type` (`resource` or `route`) and `id` |
+| 409 | The time is taken | `TIME_TAKEN` | `resourceId`, `startsAt` and `endsAt` |
+| 422 | The key was already used for a different request | `IDEMPOTENCY_KEY_REUSED` | `idempotencyKey` |
+| 500 | Something unexpected failed. The cause is only logged | `INTERNAL_ERROR` | `null` |
+| 503 | The resource is busy | `BUSY` | `retryAfterSeconds`, also in the `Retry-After` header |
+
+Any other refusal, such as 413 for a body that is too large, has the code
+`REQUEST_REFUSED` and no details.
 
 ## Project structure
 
@@ -71,6 +111,7 @@ Idempotency-Key: 3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90
 | `src/core/database` | Everything about Prisma: module, service, one schema file per model, migrations |
 | `src/core/secrets` | Reads and checks the environment settings |
 | `src/modules` | The business modules |
+| `src/common` | Code shared by the modules, such as the response envelope |
 | `test/integration` | Tests that need the Docker services |
 
 ## Run it locally
