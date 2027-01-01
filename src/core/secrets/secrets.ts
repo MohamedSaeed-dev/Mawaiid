@@ -17,6 +17,8 @@ export class Secrets {
      * asked for, so that a test never takes events from the real topic.
      */
     readonly bookingHistoryConsumer = false,
+    /** Whether this instance sends recorded events to Kafka. */
+    readonly outboxPublisher = false,
   ) {}
 }
 
@@ -70,6 +72,11 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     problems.push('BOOKING_HISTORY_CONSUMER must be on or off');
   }
 
+  const publisher = env['OUTBOX_PUBLISHER'] ?? 'on';
+  if (publisher !== 'on' && publisher !== 'off') {
+    problems.push('OUTBOX_PUBLISHER must be on or off');
+  }
+
   // Names the settings but never prints their values, which may be secret.
   if (problems.length > 0 || !paymentGateway) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
@@ -81,5 +88,6 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     paymentGateway,
     kafkaBrokers,
     historyConsumer === 'on',
+    publisher === 'on',
   );
 }

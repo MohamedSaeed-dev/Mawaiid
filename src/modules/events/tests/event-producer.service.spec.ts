@@ -35,6 +35,7 @@ describe('EventProducerService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    producer.send.mockResolvedValue([{ baseOffset: '0' }]);
     jest
       .spyOn(KafkaJS.Kafka.prototype, 'admin')
       .mockReturnValue(admin as unknown as KafkaJS.Admin);
@@ -98,6 +99,22 @@ describe('EventProducerService', () => {
     await expect(events.send(event)).rejects.toThrow(KafkaUnavailableError);
     await events.send(event);
     expect(producer.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[[]], [[{ baseOffset: '-1001' }]], [[{}]]])(
+    'does not trust a confirmation without an offset: %j',
+    async (result) => {
+      producer.send.mockResolvedValueOnce(result);
+      await expect(events.send(event)).rejects.toThrow(KafkaUnavailableError);
+      await expect(events.send(event)).resolves.toBeUndefined();
+    },
+  );
+
+  it('sends one request at a time', async () => {
+    await events.send(event);
+    expect(KafkaJS.Kafka.prototype.producer).toHaveBeenCalledWith(
+      expect.objectContaining({ 'max.in.flight': 1 }),
+    );
   });
 
   it('replaces a producer that can no longer send', async () => {

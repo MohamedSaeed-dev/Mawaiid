@@ -21,8 +21,16 @@ event streaming and the transactional Outbox pattern.
   - Money is reserved first, and collected after the booking is confirmed.
   - A hold that has expired is never confirmed, and its money is returned.
   - If a gateway call fails halfway, repeating the request finishes the work.
-- An events module that sends events to Kafka and reads them. Nothing sends recorded
-  events yet.
+- A publisher that sends the recorded events to Kafka. It runs inside the application
+  and looks for new events every second. `OUTBOX_PUBLISHER=off` turns it off.
+  - Every event arrives at least once. After a crash it can arrive again, so consumers
+    must recognise a repeat by its `eventId`.
+  - The events of one resource arrive in order, also when several instances of the
+    application run. There is no order between resources.
+  - An event that Kafka refuses holds back only the later events of its resource. It is
+    tried again after 10 seconds, then after longer and longer delays of up to an hour.
+  - While Kafka is down, bookings still work. Their events wait in the database.
+- An events module that sends events to Kafka and reads them.
   - It creates the topic `booking-events` when it first connects, with 6 partitions and
     messages kept for 7 days.
   - Events of one resource go to the same partition, so Kafka keeps their order.
@@ -38,10 +46,9 @@ event streaming and the transactional Outbox pattern.
   - `BOOKING_HISTORY_CONSUMER=off` stops an instance from reading events.
 - A PostgreSQL schema for resources, bookings, payments, outbox events and booking
   history. A database constraint rejects overlapping bookings of the same resource.
-- A scheduled-jobs module that decides when recurring work runs. It has one job, which
-  cleans up the outbox at the start of every hour. The job deletes events 7 days after
-  they were published, and never an unpublished event. Nothing publishes events yet, so it
-  has nothing to delete today.
+- A scheduled-jobs module that decides when recurring work runs. One job starts
+  the publisher every second. The other cleans up the outbox at the start of every hour:
+  it deletes events 7 days after they were published, and never an unpublished event.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
@@ -51,8 +58,7 @@ event streaming and the transactional Outbox pattern.
 - A GitHub Actions workflow that runs the static checks, the build and all tests on
   every pull request.
 
-The application does not use Redis yet. It does not send recorded events to Kafka yet
-either.
+The application does not use Redis yet.
 
 ## Tech stack
 

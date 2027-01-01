@@ -1,10 +1,19 @@
 import { Module } from '@nestjs/common';
+import { EventsModule } from '../events/events.module';
 import { OutboxCleanupService } from './services/outbox-cleanup.service';
+import { OutboxDispatcherService } from './services/outbox-dispatcher.service';
+import { OutboxPublisherService } from './services/outbox-publisher.service';
 import { OutboxService } from './services/outbox.service';
 
-/** Owns the outbox_event table that records events to publish. */
+/** Owns the outbox_event table: records events, and sends them to Kafka. */
 @Module({
-  providers: [OutboxService, OutboxCleanupService],
-  exports: [OutboxService, OutboxCleanupService],
+  imports: [EventsModule],
+  providers: [
+    OutboxService,
+    OutboxPublisherService,
+    OutboxDispatcherService,
+    OutboxCleanupService,
+  ],
+  exports: [OutboxService, OutboxDispatcherService, OutboxCleanupService],
 })
 export class OutboxModule {}

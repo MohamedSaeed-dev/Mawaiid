@@ -1,5 +1,11 @@
 import { CronExpression } from '@nestjs/schedule';
 
+/** Sends recorded events to Kafka. */
+export const OUTBOX_PUBLISHING_JOB = {
+  name: 'outbox-publishing',
+  schedule: CronExpression.EVERY_SECOND,
+} as const;
+
 /** Deletes old published events from the outbox. */
 export const OUTBOX_CLEANUP_JOB = {
   name: 'outbox-cleanup',

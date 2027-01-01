@@ -14,6 +14,7 @@ describe('readSecrets', () => {
         BOOKING_HOLD_MINUTES: '30',
         PAYMENT_GATEWAY: 'mock',
         BOOKING_HISTORY_CONSUMER: 'off',
+        OUTBOX_PUBLISHER: 'off',
       }),
     ).toEqual({
       port: 4000,
@@ -22,6 +23,7 @@ describe('readSecrets', () => {
       paymentGateway: 'mock',
       kafkaBrokers: [KAFKA_BROKERS],
       bookingHistoryConsumer: false,
+      outboxPublisher: false,
     });
   });
 
@@ -99,6 +101,19 @@ describe('readSecrets', () => {
       expect(() =>
         readSecrets({ ...REQUIRED, BOOKING_HISTORY_CONSUMER }),
       ).toThrow('BOOKING_HISTORY_CONSUMER');
+    },
+  );
+
+  it('publishes events by default', () => {
+    expect(readSecrets(REQUIRED).outboxPublisher).toBe(true);
+  });
+
+  it.each(['', 'ON', 'false'])(
+    'rejects "%s" for the publisher',
+    (OUTBOX_PUBLISHER) => {
+      expect(() => readSecrets({ ...REQUIRED, OUTBOX_PUBLISHER })).toThrow(
+        'OUTBOX_PUBLISHER must be on or off',
+      );
     },
   );
 

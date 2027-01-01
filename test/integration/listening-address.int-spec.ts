@@ -36,13 +36,15 @@ describe('Listening address', () => {
   let app: NestNodeApplication;
   let port: number;
 
-  // Starts the application as main.ts does, settings included.
+  // Starts the application as main.ts does, settings included. It must not
+  // publish, because other tests check the events in the same database.
   beforeAll(async () => {
     port = await findFreePort();
     process.env['DATABASE_URL'] = testDatabaseUrl();
     process.env['PORT'] = String(port);
     // It would take events from the real topic into the test database.
     process.env['BOOKING_HISTORY_CONSUMER'] = 'off';
+    process.env['OUTBOX_PUBLISHER'] = 'off';
     app = await bootstrap();
   });
 
