@@ -19,13 +19,16 @@ import {
   ResourceNotFoundError,
   TimeTakenError,
 } from './booking.errors';
+import {
+  IDEMPOTENCY_KEY_CONSTRAINT,
+  LOCK_TIMEOUT_MS,
+  MAX_DEADLOCK_RETRIES,
+  NO_OVERLAP_CONSTRAINT,
+} from './constants/booking.constants';
 import { BookingEventType } from './enums/booking-event-type.enum';
 import type { BookingRequest } from './interfaces/booking-request.interface';
 import type { BookingResult } from './interfaces/booking-result.interface';
 import type { Booking } from './types/booking.type';
-
-const LOCK_TIMEOUT_MS = 3000;
-const MAX_DEADLOCK_RETRIES = 2;
 
 @Injectable()
 export class BookingsService {
@@ -53,12 +56,12 @@ export class BookingsService {
         if (code === DatabaseErrorCode.LockNotAvailable) {
           throw new BookingBusyError(error);
         }
-        if (violatesConstraint(error, 'booking_no_overlap')) {
+        if (violatesConstraint(error, NO_OVERLAP_CONSTRAINT)) {
           throw new TimeTakenError();
         }
         // The lock makes requests for one resource take turns, so this is a
         // simultaneous request that used the key on another resource.
-        if (violatesConstraint(error, 'booking_idempotency_key_key')) {
+        if (violatesConstraint(error, IDEMPOTENCY_KEY_CONSTRAINT)) {
           throw new IdempotencyKeyReusedError();
         }
         throw error;

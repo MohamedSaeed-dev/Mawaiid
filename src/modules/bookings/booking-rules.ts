@@ -1,8 +1,7 @@
 import { InvalidBookingTimesError } from './booking.errors';
+import { MAX_BOOKING_HOURS } from './constants/booking.constants';
 import type { BookingRequest } from './interfaces/booking-request.interface';
 import type { BookingTimes } from './interfaces/booking-times.interface';
-
-export const MAX_BOOKING_HOURS = 24;
 
 /** Checks the rules that depend only on the request. */
 export function assertValidLength({ startsAt, endsAt }: BookingTimes): void {
