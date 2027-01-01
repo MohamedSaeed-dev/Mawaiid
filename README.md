@@ -36,7 +36,7 @@ event streaming and the transactional Outbox pattern.
   - Events of one resource go to the same partition, so Kafka keeps their order.
   - Kafka has 10 seconds to confirm an event.
 - A consumer that keeps a history of each booking, with one row for each event in
-  Kafka. No endpoint shows it yet.
+  Kafka. `GET /bookings/:id/history` returns it.
   - An event that arrives again adds nothing, and the sequence gives the order, so a
     late event still gets its right place.
   - The position in Kafka is saved only after the row, so a crash loses no event.
@@ -46,12 +46,10 @@ event streaming and the transactional Outbox pattern.
   - `BOOKING_HISTORY_CONSUMER=off` stops an instance from reading events.
 - A PostgreSQL schema for resources, bookings, payments, outbox events and booking
   history. A database constraint rejects overlapping bookings of the same resource.
+  Integration tests cover it.
 - A scheduled-jobs module that decides when recurring work runs. One job starts
   the publisher every second. The other cleans up the outbox at the start of every hour:
   it deletes events 7 days after they were published, and never an unpublished event.
-- A PostgreSQL schema for resources, bookings, payments and outbox events. A
-  database constraint rejects overlapping bookings of the same resource.
-  Integration tests cover it.
 - A check at startup. The application refuses to start if the database is missing the
   overlap constraint or the constraint that keeps idempotency keys unique.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.

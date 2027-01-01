@@ -171,18 +171,29 @@ any money and must say so.
 - **Decided** on 1 January 2027:
   1. An instance locks the first unpublished event of each resource, and skips
      resources that another instance holds.
-  2. It keeps those row locks while it sends, for at most 10 seconds. They are on outbox
-     rows only, so a slow Kafka never delays a booking.
+  2. It keeps those row locks while it sends. Each send has a limit of 10 seconds, and a
+     round starts no new send after 10 seconds, so the locks last about 20 seconds at
+     most, plus the time to connect. They are on outbox rows only, so a slow Kafka never
+     delays a booking.
   3. An event that Kafka refuses holds back only its own resource, and is retried with
-     growing delays.
+     growing delays, from 10 seconds to an hour.
   4. Confluent's client replaces kafkajs.
   5. Kafka moves from 3.9.2 to 4.3.2.
   6. All booking events use one topic, `booking-events`, with 6 partitions.
-  7. The publisher runs inside the API process and looks for events every second.
-  8. Published events are deleted after 7 days. They are not archived.
+  7. The publisher runs inside the API process. The scheduled-jobs module starts it every
+     second.
+  8. Published events are deleted after 7 days, by a job that runs every hour. They are
+     not archived.
   9. An event does not store a request id yet. Monitoring adds it.
   10. The consumer was built in this step, because otherwise nothing would read the
       events.
+- **Found while building:** on a new topic, Kafka's client can report success for an
+  event that Kafka never stored. This happened in 3 of 228 test runs. Two things protect
+  against it:
+  - A confirmation that does not say where the event was stored counts as a failure, so
+    the event is sent again.
+  - The producer sends one request at a time. No run of 543 lost an event this way. It
+    is slower, at about 660 events per second instead of 870.
 - **Promise to consumers:**
   - Every event arrives at least once.
   - The first arrivals of one resource's events are in order. There is no order across
@@ -192,6 +203,8 @@ any money and must say so.
 - **Rules for later steps:**
   - Record every event while the resource is locked. Otherwise its sequence number does
     not match the real order. Step 5 must do this too.
+  - Recurring work is a job in the scheduled-jobs module, never a timer of its own. Every
+    instance runs every job, so the work must be safe with several instances.
   - Never continue from the last sequence number seen. Across resources, a lower number
     can be committed after a higher one.
 - **Known limits:**
