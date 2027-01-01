@@ -8,6 +8,10 @@
       "model": "Booking",
       "namespace": "public"
     },
+    "booking_history": {
+      "model": "BookingHistory",
+      "namespace": "public"
+    },
     "outbox_event": {
       "model": "OutboxEvent",
       "namespace": "public"
@@ -229,6 +233,70 @@
               },
               "namespaceId": "public",
               "table": "booking"
+            }
+          },
+          "BookingHistory": {
+            "fields": {
+              "bookingId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "eventId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "eventType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "recordedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "bookingId": {
+                  "column": "booking_id"
+                },
+                "eventId": {
+                  "column": "event_id"
+                },
+                "eventType": {
+                  "column": "event_type"
+                },
+                "recordedAt": {
+                  "column": "recorded_at"
+                },
+                "sequence": {
+                  "column": "sequence"
+                }
+              },
+              "namespaceId": "public",
+              "table": "booking_history"
             }
           },
           "OutboxEvent": {
@@ -757,6 +825,56 @@
                 }
               ]
             },
+            "booking_history": {
+              "columns": {
+                "booking_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "event_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "event_type": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "recorded_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "dataType": "pg/int8",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "booking_id",
+                    "sequence"
+                  ],
+                  "name": "booking_history_booking_order_682f0c48",
+                  "prefix": "booking_history_booking_order",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "event_id"
+                ]
+              },
+              "uniques": []
+            },
             "outbox_event": {
               "checks": [
                 {
@@ -1136,7 +1254,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d3e40338ec9913de178f08445709a200463259d91215ad25ec6b0c306018d2ac"
+    "storageHash": "85d24c1cb745d0ada0bef71d37a144f290128854e91b478f0a29d8cee3e1fc53"
   },
   "execution": {
     "executionHash": "2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c",

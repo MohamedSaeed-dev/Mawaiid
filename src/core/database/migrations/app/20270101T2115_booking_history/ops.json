@@ -1,0 +1,100 @@
+[
+  {
+    "id": "table.booking_history",
+    "label": "Create table \"booking_history\"",
+    "summary": "Creates table \"booking_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "booking_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"booking_history\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking_history\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"booking_history\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"booking_history\"",
+        "sql": "CREATE TABLE \"public\".\"booking_history\" (\n  \"booking_id\" uuid NOT NULL,\n  \"event_id\" uuid NOT NULL,\n  \"event_type\" text NOT NULL,\n  \"recorded_at\" timestamptz(3) NOT NULL,\n  \"sequence\" int8 NOT NULL,\n  PRIMARY KEY (\"event_id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"booking_history\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"booking_history\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"booking_history\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.booking_history.booking_history_booking_order_682f0c48",
+    "label": "Create index \"booking_history_booking_order_682f0c48\" on \"booking_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "booking_history_booking_order_682f0c48",
+        "table": "booking_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"booking_history_booking_order_682f0c48\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking_history_booking_order_682f0c48\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"booking_history_booking_order_682f0c48\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"booking_history_booking_order_682f0c48\"",
+        "sql": "CREATE INDEX \"booking_history_booking_order_682f0c48\" ON \"public\".\"booking_history\" (\"booking_id\", \"sequence\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"booking_history_booking_order_682f0c48\" exists on \"booking_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"booking_history_booking_order_682f0c48\"",
+          "i",
+          "I",
+          "\"public\".\"booking_history\"",
+          "btree",
+          "[\"booking_id\",\"sequence\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  }
+]
