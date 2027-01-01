@@ -60,6 +60,9 @@ Things to know:
 
 - Prisma cannot see `booking_no_overlap`, the constraint that prevents double
   bookings. `prisma db verify` passes without it. The integration tests check it.
+- The application does not start if a constraint in the bookings module's
+  `REQUIRED_CONSTRAINTS` is missing. Change that list in the same step as the
+  constraint. Only the table, name and type are compared.
 - Create databases with migrations only. `prisma db init` and `prisma db update`
   leave that constraint out.
 - Two simultaneous bookings can fail with a deadlock (`40P01`) as well as an
@@ -69,6 +72,8 @@ Things to know:
 
 The application runs on the NestJS Node adapter (`@nestjs/platform-node`), not
 Express. Tests must pass `new NodeAdapter()` to `createNestApplication()`.
+
+It listens on `127.0.0.1` only, until authentication exists (F5 in `docs/plan.md`).
 
 `AppModule` validates every parameter that has a schema, such as
 `@Body({ schema })`, and every response with `@SerializeOptions({ schema })`. A

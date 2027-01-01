@@ -1,3 +1,6 @@
+import { ConstraintType } from '../../../core/database/enums/constraint-type.enum';
+import type { RequiredConstraint } from '../../../core/database/interfaces/required-constraint.interface';
+
 /** The longest time one booking can take. */
 export const MAX_BOOKING_HOURS = 24;
 
@@ -12,6 +15,20 @@ export const NO_OVERLAP_CONSTRAINT = 'booking_no_overlap';
 
 /** The database constraint that rejects a repeated idempotency key. */
 export const IDEMPOTENCY_KEY_CONSTRAINT = 'booking_idempotency_key_key';
+
+/** The application does not start on a database without these. */
+export const REQUIRED_CONSTRAINTS: readonly RequiredConstraint[] = [
+  {
+    table: 'booking',
+    name: NO_OVERLAP_CONSTRAINT,
+    type: ConstraintType.Exclusion,
+  },
+  {
+    table: 'booking',
+    name: IDEMPOTENCY_KEY_CONSTRAINT,
+    type: ConstraintType.Unique,
+  },
+];
 
 /** When a client should try again after a 503 answer. */
 export const RETRY_AFTER_SECONDS = 3;
