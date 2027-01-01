@@ -13,6 +13,8 @@ architect and reviewer. Claude writes the code.
 - Prefer boring, production-grade patterns. Leave no placeholder TODOs.
 - Every module has Jest unit tests for its core logic.
 - `README.md` describes only what exists.
+- `docs/plan.md` schedules the work that is not built yet. Update it when a step
+  is finished or its plan changes.
 - At the end of each step, update `docs/showcase.html`: architecture diagram,
   module map, decision log and results. Label planned items "target" and working
   code "done". The file is local and private. Never commit or publish it.
