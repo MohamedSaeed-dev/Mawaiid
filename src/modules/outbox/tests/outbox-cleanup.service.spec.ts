@@ -1,99 +1,47 @@
 import { Logger } from '@nestjs/common';
 import type { PrismaService } from '../../../core/database/services/prisma.service';
-import {
-  CLEANUP_BATCH_SIZE,
-  CLEANUP_INTERVAL_MS,
-} from '../constants/retention.constants';
+import { CLEANUP_BATCH_SIZE } from '../constants/retention.constants';
 import { OutboxCleanupService } from '../services/outbox-cleanup.service';
 
-// When it runs and when it stops. Which events the statement deletes is tested
-// against PostgreSQL in test/integration.
+// How many batches it deletes. The schedule, and which events the statement
+// deletes, are tested with the application and PostgreSQL in test/integration.
 describe('OutboxCleanupService', () => {
   const query = jest.fn();
-  const build = () => ({});
-  const sql = () => ({ returnsRow: () => ({ build }) });
-  let cleanup: OutboxCleanupService;
-  let logError: jest.SpyInstance;
-
-  const deletes = (count: number) => Promise.resolve([{ count }]);
+  const sql = () => ({ returnsRow: () => ({ build: () => ({}) }) });
+  const cleanup = new OutboxCleanupService({
+    client: { query, raw: { sql } },
+  } as unknown as PrismaService);
+  let log: jest.SpyInstance;
 
   beforeEach(() => {
-    jest.useFakeTimers();
-    query.mockReset().mockImplementation(() => deletes(0));
-    jest.spyOn(Logger.prototype, 'log').mockReturnValue();
-    logError = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
-    cleanup = new OutboxCleanupService({
-      client: { query, raw: { sql } },
-    } as unknown as PrismaService);
+    query.mockReset();
+    log = jest.spyOn(Logger.prototype, 'log').mockReturnValue();
   });
 
-  afterEach(async () => {
-    await cleanup.beforeApplicationShutdown();
-    jest.useRealTimers();
+  afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it('continues while batches are full, and counts every event', async () => {
+  it('continues while batches are full, and logs the total', async () => {
     query
-      .mockImplementationOnce(() => deletes(CLEANUP_BATCH_SIZE))
-      .mockImplementationOnce(() => deletes(CLEANUP_BATCH_SIZE))
-      .mockImplementationOnce(() => deletes(3));
-    await expect(cleanup.deleteOldEvents()).resolves.toBe(
-      2 * CLEANUP_BATCH_SIZE + 3,
-    );
+      .mockResolvedValueOnce([{ count: CLEANUP_BATCH_SIZE }])
+      .mockResolvedValueOnce([{ count: CLEANUP_BATCH_SIZE }])
+      .mockResolvedValueOnce([{ count: 3 }]);
+    await cleanup.deleteOldEvents();
     expect(query).toHaveBeenCalledTimes(3);
+    expect(log).toHaveBeenCalledWith('Deleted 2003 old published events');
   });
 
-  it('runs at startup, and again after each interval', async () => {
-    cleanup.onApplicationBootstrap();
+  it('stops and stays quiet when there is nothing to delete', async () => {
+    query.mockResolvedValueOnce([{ count: 0 }]);
+    await cleanup.deleteOldEvents();
     expect(query).toHaveBeenCalledTimes(1);
-
-    await jest.advanceTimersByTimeAsync(CLEANUP_INTERVAL_MS - 1);
-    expect(query).toHaveBeenCalledTimes(1);
-
-    await jest.advanceTimersByTimeAsync(1);
-    expect(query).toHaveBeenCalledTimes(2);
-
-    await jest.advanceTimersByTimeAsync(CLEANUP_INTERVAL_MS);
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(log).not.toHaveBeenCalled();
   });
 
-  it('logs a failure and still runs the next time', async () => {
+  it('passes a failure on to the scheduler, which logs it', async () => {
     const error = new Error('no connection');
-    query.mockImplementationOnce(() => Promise.reject(error));
-    cleanup.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(0);
-    expect(logError).toHaveBeenCalledWith(expect.any(String), error);
-
-    await jest.advanceTimersByTimeAsync(CLEANUP_INTERVAL_MS);
-    expect(query).toHaveBeenCalledTimes(2);
-  });
-
-  it('finishes the current batch at shutdown, and starts nothing after it', async () => {
-    let finishBatch!: () => void;
-    query.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finishBatch = () => resolve([{ count: CLEANUP_BATCH_SIZE }]);
-        }),
-    );
-    cleanup.onApplicationBootstrap();
-
-    let stopped = false;
-    const stopping = cleanup
-      .beforeApplicationShutdown()
-      .then(() => (stopped = true));
-    await jest.advanceTimersByTimeAsync(0);
-    expect(stopped).toBe(false);
-
-    finishBatch();
-    await stopping;
-    await jest.advanceTimersByTimeAsync(CLEANUP_INTERVAL_MS);
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(jest.getTimerCount()).toBe(0);
-  });
-
-  it('can shut down without having started', async () => {
-    await expect(cleanup.beforeApplicationShutdown()).resolves.toBeUndefined();
+    query.mockRejectedValueOnce(error);
+    await expect(cleanup.deleteOldEvents()).rejects.toBe(error);
   });
 });

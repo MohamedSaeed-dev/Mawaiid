@@ -1,72 +1,40 @@
-import {
-  Injectable,
-  Logger,
-  type BeforeApplicationShutdown,
-  type OnApplicationBootstrap,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../../core/database/services/prisma.service';
 import {
   CLEANUP_BATCH_SIZE,
-  CLEANUP_INTERVAL_MS,
+  CLEANUP_JOB,
   PUBLISHED_EVENT_RETENTION_DAYS,
 } from '../constants/retention.constants';
 
 /**
  * Deletes events some time after they were published, so that the table stays
  * small. It never touches an unpublished event, however old it is.
- *
- * It runs when the application starts and then every hour. Several instances
- * can run it at the same time.
  */
 @Injectable()
-export class OutboxCleanupService
-  implements OnApplicationBootstrap, BeforeApplicationShutdown
-{
+export class OutboxCleanupService {
   private readonly log = new Logger(OutboxCleanupService.name);
-  private timer?: NodeJS.Timeout;
-  private currentRun?: Promise<void>;
-  private stopping = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Does not wait for the first run, so that it cannot delay the start. */
-  onApplicationBootstrap(): void {
-    this.startRun();
-  }
-
-  /** Runs before the database connection closes. */
-  async beforeApplicationShutdown(): Promise<void> {
-    this.stopping = true;
-    clearTimeout(this.timer);
-    await this.currentRun;
-  }
-
-  /** Deletes everything that is old enough, and returns how many events. */
-  async deleteOldEvents(): Promise<number> {
+  /**
+   * Every instance runs this at the start of each hour, and they share the work.
+   * With waitForCompletion, runs of one instance never overlap, and a shutdown
+   * waits for the current one before the database connection closes. The
+   * scheduler logs a failure, and the next run tries again.
+   */
+  @Cron(CronExpression.EVERY_HOUR, {
+    name: CLEANUP_JOB,
+    waitForCompletion: true,
+  })
+  async deleteOldEvents(): Promise<void> {
     let total = 0;
-    while (!this.stopping) {
-      const deleted = await this.deleteBatch();
+    let deleted: number;
+    do {
+      deleted = await this.deleteBatch();
       total += deleted;
-      if (deleted < CLEANUP_BATCH_SIZE) break;
-    }
-    return total;
-  }
-
-  private startRun(): void {
-    this.currentRun = this.run();
-  }
-
-  /** The next run is planned after this one ends, so they never overlap. */
-  private async run(): Promise<void> {
-    try {
-      const deleted = await this.deleteOldEvents();
-      if (deleted > 0) this.log.log(`Deleted ${deleted} old published events`);
-    } catch (error) {
-      this.log.error('Could not delete old events, will try again', error);
-    }
-    if (!this.stopping) {
-      this.timer = setTimeout(() => this.startRun(), CLEANUP_INTERVAL_MS);
-    }
+    } while (deleted === CLEANUP_BATCH_SIZE);
+    if (total > 0) this.log.log(`Deleted ${total} old published events`);
   }
 
   /**

@@ -1,11 +1,15 @@
 import { Logger } from '@nestjs/common';
 import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { Client } from 'pg';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
-import { CLEANUP_BATCH_SIZE } from '../../src/modules/outbox/constants/retention.constants';
+import {
+  CLEANUP_BATCH_SIZE,
+  CLEANUP_JOB,
+} from '../../src/modules/outbox/constants/retention.constants';
 import { OutboxCleanupService } from '../../src/modules/outbox/services/outbox-cleanup.service';
 import {
   createEmptyDatabase,
@@ -15,8 +19,8 @@ import {
 } from './database';
 import { testKafkaBrokers } from './kafka';
 
-// A database of its own, because every application that another test starts
-// also deletes old events.
+// A database of its own, because every application that another test starts can
+// also delete old events.
 const databaseName = 'mawaiid_outbox_cleanup_test';
 
 describe('Outbox clean-up', () => {
@@ -47,6 +51,7 @@ describe('Outbox clean-up', () => {
   });
 
   beforeEach(async () => {
+    jest.spyOn(Logger.prototype, 'log').mockReturnValue();
     await db.query('DELETE FROM outbox_event');
   });
 
@@ -74,7 +79,7 @@ describe('Outbox clean-up', () => {
     await addEvents('recent', '6 days 23 hours 59 minutes');
     await addEvents('unpublished', null);
 
-    await expect(cleanup.deleteOldEvents()).resolves.toBe(1);
+    await cleanup.deleteOldEvents();
 
     expect(await remaining()).toEqual(['recent', 'unpublished']);
   });
@@ -83,24 +88,20 @@ describe('Outbox clean-up', () => {
     await addEvents('old', '8 days', 2 * CLEANUP_BATCH_SIZE + 1);
     await addEvents('recent', '1 day');
 
-    await expect(cleanup.deleteOldEvents()).resolves.toBe(
-      2 * CLEANUP_BATCH_SIZE + 1,
-    );
+    await cleanup.deleteOldEvents();
 
     expect(await remaining()).toEqual(['recent']);
   });
 
-  it('deletes each event once when several instances run together', async () => {
-    const count = 3 * CLEANUP_BATCH_SIZE;
-    await addEvents('old', '8 days', count);
+  it('deletes everything when several instances run together', async () => {
+    await addEvents('old', '8 days', 3 * CLEANUP_BATCH_SIZE);
 
-    const deleted = await Promise.all(
+    await Promise.all(
       Array.from({ length: 4 }, () =>
         new OutboxCleanupService(prisma).deleteOldEvents(),
       ),
     );
 
-    expect(deleted.reduce((sum, each) => sum + each, 0)).toBe(count);
     expect(await remaining()).toEqual([]);
   });
 
@@ -112,18 +113,18 @@ describe('Outbox clean-up', () => {
       await db.query(
         `SELECT id FROM outbox_event WHERE event_type = 'locked' FOR UPDATE`,
       );
-      await expect(cleanup.deleteOldEvents()).resolves.toBe(1);
+      await cleanup.deleteOldEvents();
     } finally {
       await db.query('ROLLBACK');
     }
 
     expect(await remaining()).toEqual(['locked']);
-    await expect(cleanup.deleteOldEvents()).resolves.toBe(1);
+    await cleanup.deleteOldEvents();
+    expect(await remaining()).toEqual([]);
   });
 
-  it('runs when the application starts', async () => {
-    jest.spyOn(Logger.prototype, 'log').mockReturnValue();
-    await addEvents('old', '8 days');
+  it('is scheduled every hour, and finishes before the application closes', async () => {
+    await addEvents('old', '8 days', CLEANUP_BATCH_SIZE + 1);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Secrets)
       .useValue(secrets)
@@ -132,9 +133,15 @@ describe('Outbox clean-up', () => {
       new NodeAdapter(),
     );
     await app.init();
-    // Closing waits for the run that the start began.
+    const job = app.get(SchedulerRegistry).getCronJob(CLEANUP_JOB);
+    const [first, second] = job.nextDates(2);
+
+    // What the scheduler does when the time comes. Closing waits for it.
+    void job.fireOnTick();
     await app.close();
 
+    expect(first!.minute).toBe(0);
+    expect(second!.diff(first!).as('minutes')).toBe(60);
     expect(await remaining()).toEqual([]);
   });
 });

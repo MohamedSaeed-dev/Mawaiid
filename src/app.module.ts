@@ -1,5 +1,6 @@
 import { Module, StandardSchemaSerializerInterceptor } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ErrorEnvelopeFilter } from './common/filters/error-envelope.filter';
 import { SuccessEnvelopeInterceptor } from './common/interceptors/success-envelope.interceptor';
 import { SchemaValidationPipe } from './common/pipes/schema-validation.pipe';
@@ -15,6 +16,7 @@ import { ResourcesModule } from './modules/resources/resources.module';
   imports: [
     SecretsModule,
     PrismaModule,
+    ScheduleModule.forRoot(),
     ResourcesModule,
     BookingsModule,
     PaymentsModule,
