@@ -25,14 +25,15 @@ already gave on 1 January 2027:
 | Step 3 | F8. Random delay between deadlock retries (built) | Small: Step 2 retries |
 | Step 3 | F3. Complete the booking lifecycle | **Yes: Step 2 locking code and error answers** |
 | Step 4 | F4. Outbox publisher, safe with several instances, with retention | **Probably: Step 1 outbox table** |
-| Step 5 | F7. Background expiry job | No: completes the approved option C |
+| Step 5 | F7. Background job: mark expired holds | No: completes the approved option C |
+| Step 5, required before Step 8 | Background job: payment reconciliation | No: uses the Step 3 lifecycle |
 | Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
 | Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
 | Step 8 | Moyasar payment gateway, in test mode | No: Step 3 changed the payment table |
 
 Mohamed set the order of F1 to F6. The places of F7, F8 and the local connections
-rule, and the step numbers from 4 to 7, are proposals. Step 8 is not one of the
-findings. Mohamed asked for it on the same day.
+rule, and the step numbers from 4 to 7, are proposals. Payment reconciliation and
+Step 8 are not findings. Mohamed asked for both on the same day.
 
 ## Before Step 3
 
@@ -217,7 +218,9 @@ findings. Mohamed asked for it on the same day.
   - Hold the row locks while sending to Kafka, or claim rows for a limited time.
   - Retention period, and delete or archive.
 
-## Step 5: background expiry job
+## Step 5: background job
+
+The job has two duties: marking expired holds (F7) and payment reconciliation.
 
 ### F7. Mark expired holds
 
@@ -235,6 +238,27 @@ findings. Mohamed asked for it on the same day.
   - It records one `booking.expired` event for each hold.
   - It may need an index on the expiry time of pending bookings.
 - **Decision:** how often it runs and how many holds it handles at a time.
+
+### Payment reconciliation
+
+- **Work:**
+  1. Go through the payments whose status is not final.
+  2. Ask each payment's own gateway for its status, and save the answer through the
+     guarded `PaymentsService.saveStatus`.
+  3. Finish what is still owed through the existing lifecycle paths: collect the
+     payment of a confirmed booking that was never collected, and return money held
+     for an expired or cancelled booking.
+  4. Log an alert for a mismatch it cannot fix. It never decides one itself.
+- **Reason:** Step 3 finishes an interrupted gateway call only when the client repeats
+  the request. If nobody does, money stays uncollected or is never returned.
+- **Design change:** none.
+- **Why here:** it is required before Step 8 handles real money.
+- **Note:** the gateway is asked while no resource is locked, as in Step 3.
+- **Decisions:**
+  - How often it runs and how many payments it handles at a time.
+  - Which `COLLECTED` payments it checks. That status is not final, because a refund
+    can follow, so checking all of them would repeat every past payment in each run.
+  - What it does with a hold that is paid and still valid but was never confirmed.
 
 ## Deployment gate
 
@@ -308,6 +332,8 @@ findings. Mohamed asked for it on the same day.
   implementation shows that the interface does not depend on one gateway.
 - **Why here:** Moyasar reports payments by calling an address that it can reach from
   the internet (a webhook). The deployment gate forbids one until F5 and F6 are done.
+- **Requires:** payment reconciliation from Step 5, before this step handles real
+  money.
 - **Design change:** none expected to the payment table. Step 3 added the gateway's
   name, its payment id, and statuses for amounts that are reserved, released or
   refunded.
@@ -325,12 +351,13 @@ findings. Mohamed asked for it on the same day.
     than once. The amount, currency and state are checked with Moyasar before a
     booking is confirmed.
   - **Lost webhooks.** Moyasar retries a failed delivery 5 times and then drops it.
-    Payments that stay open must also be checked by asking Moyasar for their state.
+    Payment reconciliation from Step 5 finds the payments that stay open and asks
+    Moyasar for their state.
   - **Reserved amounts.** On Mada cards they must be collected or released within 14
     days. A hold lasts minutes, so this matters only if collecting or releasing fails.
 - **Decisions:**
   - How customers pay: which payment methods, and which Moyasar form or page.
-  - How often open payments are checked.
+  - Whether the reconciliation interval from Step 5 suits Moyasar.
 - **Sources**, read on 1 January 2027 and to be checked again when the step is planned:
   [payment operations](https://docs.moyasar.com/guides/payment-operations) and
   [webhooks](https://docs.moyasar.com/api/other/webhooks/webhook-reference).
