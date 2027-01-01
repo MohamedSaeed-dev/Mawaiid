@@ -8,14 +8,19 @@ event streaming and the transactional Outbox pattern.
 - A NestJS application with two endpoints, `POST /resources` and
   `POST /bookings`. There is no authentication, so it accepts connections only
   from the same machine.
-- Booking creation. It holds the time for 15 minutes by default and records an
-  event in the outbox table in the same transaction.
+- Booking creation. It holds the time for 15 minutes by default, or until the booking
+  starts if that is sooner, and records an event in the outbox table in the same
+  transaction.
   - Requests for the same resource take turns, so only one can get a given time.
   - A repeated request with the same idempotency key returns the original booking.
   - An expired hold is released when a new booking needs its time.
 - A fixed price for one booking, saved on each resource.
 - An interface that any payment gateway can implement, with a mock that moves no
-  money as its only implementation. Nothing calls it yet, so bookings cannot be paid.
+  money as its only implementation.
+- The logic to pay for a hold, confirm it and cancel it. It has no endpoints yet, so
+  only the tests use it.
+  - Money is reserved first, and collected after the booking is confirmed.
+  - A hold that has expired is never confirmed, and its money is returned.
 - An empty module for events.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.

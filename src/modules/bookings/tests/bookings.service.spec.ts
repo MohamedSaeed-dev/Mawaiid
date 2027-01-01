@@ -7,6 +7,7 @@ import {
   InvalidBookingTimesError,
   TimeTakenError,
 } from '../errors/booking.errors';
+import { BookingEventsService } from '../services/booking-events.service';
 import { BookingsService } from '../services/bookings.service';
 import type { ResourceTransactionService } from '../services/resource-transaction.service';
 
@@ -16,7 +17,7 @@ describe('BookingsService', () => {
   const run = jest.fn();
   const service = new BookingsService(
     { run } as unknown as ResourceTransactionService,
-    new OutboxService(),
+    new BookingEventsService(new OutboxService()),
     new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock'),
   );
   const request: BookingRequest = {

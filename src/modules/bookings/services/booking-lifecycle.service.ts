@@ -1,0 +1,268 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { databaseTime } from '../../../core/database/database-time';
+import { PrismaService } from '../../../core/database/services/prisma.service';
+import type { PrismaTransaction } from '../../../core/database/types/prisma-transaction.type';
+import {
+  PaymentGatewayUnavailableError,
+  PaymentRefusedError,
+} from '../../payments/errors/payment.errors';
+import { isOpen, isPaid } from '../../payments/rules/payment-rules';
+import { PaymentsService } from '../../payments/services/payments.service';
+import type { Payment } from '../../payments/types/payment.type';
+import { BookingEventType } from '../enums/booking-event-type.enum';
+import {
+  BookingCancelledError,
+  BookingNotFoundError,
+  BookingStartedError,
+  HoldExpiredError,
+  PaymentNotCompletedError,
+  PaymentUnavailableError,
+} from '../errors/booking.errors';
+import type { PaymentResult } from '../interfaces/payment-result.interface';
+import { hasLapsed } from '../rules/hold-rules';
+import type { Booking } from '../types/booking.type';
+import { BookingEventsService } from './booking-events.service';
+import { ResourceTransactionService } from './resource-transaction.service';
+
+/**
+ * Takes a hold to its end: paid and confirmed, cancelled, or expired.
+ *
+ * Gateways are called before or after the transaction, never inside it. What
+ * the transaction saves shows which gateway call is still owed, so repeating a
+ * request finishes one that stopped halfway.
+ */
+@Injectable()
+export class BookingLifecycleService {
+  private readonly log = new Logger(BookingLifecycleService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly transactions: ResourceTransactionService,
+    private readonly events: BookingEventsService,
+    private readonly payments: PaymentsService,
+  ) {}
+
+  /** Starts a payment for a hold, or returns the one that is already open. */
+  async startPayment(bookingId: string): Promise<PaymentResult> {
+    const { resourceId } = await this.find(bookingId);
+    // The customer may have been declined since, and then needs a new payment.
+    const known = await this.readLatestPayment(bookingId);
+
+    const { booking, payment, created } = await this.transactions.run(
+      resourceId,
+      async (tx) => {
+        const { booking } = await this.reload(tx, bookingId);
+        if (known) await this.savePayment(tx, known);
+        const latest = await this.payments.findLatest(bookingId, tx.orm);
+        if (booking.status !== 'PENDING' || (latest && isOpen(latest.status))) {
+          return { booking, payment: latest, created: false };
+        }
+        return {
+          booking,
+          payment: await this.createPayment(tx, booking),
+          created: true,
+        };
+      },
+    );
+
+    this.assertNotEnded(booking);
+    const started = await this.askGateway(() => this.payments.start(payment!));
+    if (started.status === 'FAILED') {
+      throw new PaymentNotCompletedError(bookingId, started.status);
+    }
+    return { payment: started, created };
+  }
+
+  /** Confirms a hold that the customer has paid for, then collects the money. */
+  async confirm(bookingId: string): Promise<Booking> {
+    const { resourceId } = await this.find(bookingId);
+    const known = await this.readLatestPayment(bookingId);
+
+    const { booking, payment } = await this.transactions.run(
+      resourceId,
+      async (tx) => {
+        const { booking } = await this.reload(tx, bookingId);
+        const payment = known && (await this.savePayment(tx, known));
+        if (
+          booking.status !== 'PENDING' ||
+          !payment ||
+          !isPaid(payment.status)
+        ) {
+          return { booking, payment };
+        }
+        const confirmed = await this.changeStatus(tx, booking, 'CONFIRMED');
+        return { booking: confirmed, payment };
+      },
+    );
+
+    if (booking.status === 'PENDING') {
+      throw new PaymentNotCompletedError(bookingId, payment?.status ?? null);
+    }
+    if (booking.status !== 'CONFIRMED' && payment) {
+      await this.payments.giveBack(payment);
+    }
+    this.assertNotEnded(booking);
+    if (payment) await this.collect(booking, payment);
+    return booking;
+  }
+
+  /** Cancels a hold or a confirmed booking, and returns the money. */
+  async cancel(bookingId: string): Promise<Booking> {
+    const { resourceId } = await this.find(bookingId);
+
+    const { booking, payment } = await this.transactions.run(
+      resourceId,
+      async (tx) => {
+        const { booking, now } = await this.reload(tx, bookingId);
+        const payment = await this.payments.findLatest(bookingId, tx.orm);
+        if (booking.status === 'CONFIRMED' && booking.startsAt <= now) {
+          throw new BookingStartedError(booking);
+        }
+        if (booking.status !== 'PENDING' && booking.status !== 'CONFIRMED') {
+          return { booking, payment };
+        }
+        const cancelled = await this.changeStatus(tx, booking, 'CANCELLED');
+        return { booking: cancelled, payment };
+      },
+    );
+
+    if (payment) await this.payments.giveBack(payment);
+    if (booking.status === 'EXPIRED') throw new HoldExpiredError(booking);
+    return booking;
+  }
+
+  private async collect(booking: Booking, payment: Payment): Promise<void> {
+    try {
+      await this.payments.collect(payment);
+    } catch (error) {
+      if (error instanceof PaymentGatewayUnavailableError) {
+        // The booking is safe. Confirming it again collects the money.
+        this.log.warn(`Payment ${payment.id} is not collected yet`, error);
+        return;
+      }
+      if (!(error instanceof PaymentRefusedError)) throw error;
+      this.log.error(`Payment ${payment.id} cannot be collected`, error);
+      await this.cancelUnpaid(booking, payment);
+    }
+  }
+
+  /** Ends a confirmed booking whose money can never be collected. */
+  private async cancelUnpaid(
+    { id, resourceId }: Booking,
+    payment: Payment,
+  ): Promise<never> {
+    const cancelledHere = await this.transactions.run(
+      resourceId,
+      async (tx) => {
+        const { booking } = await this.reload(tx, id);
+        // Cancelling returns the money, which also makes collecting fail.
+        if (booking.status !== 'CONFIRMED') return false;
+        await this.changeStatus(tx, booking, 'CANCELLED');
+        return true;
+      },
+    );
+    const { status } = await this.payments.giveBack(payment);
+    throw cancelledHere
+      ? new PaymentNotCompletedError(id, status)
+      : new BookingCancelledError(id);
+  }
+
+  private async find(id: string): Promise<Booking> {
+    const booking = await this.prisma.client.orm.public.Booking.where({
+      id,
+    }).first();
+    if (!booking) throw new BookingNotFoundError(id);
+    return booking;
+  }
+
+  /**
+   * Reads the booking again once the resource is locked, because it may have
+   * changed during the wait. A hold that has lapsed becomes EXPIRED, so a
+   * PENDING booking from here is always a valid hold.
+   */
+  private async reload(
+    tx: PrismaTransaction,
+    id: string,
+  ): Promise<{ booking: Booking; now: Date }> {
+    const booking = await tx.orm.public.Booking.where({ id }).first();
+    if (!booking) throw new BookingNotFoundError(id);
+    const now = await databaseTime(tx);
+    return {
+      booking: hasLapsed(booking, now)
+        ? await this.changeStatus(tx, booking, 'EXPIRED')
+        : booking,
+      now,
+    };
+  }
+
+  private async changeStatus(
+    tx: PrismaTransaction,
+    { id }: Booking,
+    status: 'CONFIRMED' | 'CANCELLED' | 'EXPIRED',
+  ): Promise<Booking> {
+    const [changed] = await tx.orm.public.Booking.where({ id }).updateAll({
+      status,
+      // A confirmed booking no longer expires.
+      ...(status === 'CONFIRMED' && { expiresAt: null }),
+    });
+    const eventTypes = {
+      CONFIRMED: BookingEventType.Confirmed,
+      CANCELLED: BookingEventType.Cancelled,
+      EXPIRED: BookingEventType.Expired,
+    };
+    await this.events.record(tx, eventTypes[status], changed!);
+    return changed!;
+  }
+
+  private async createPayment(
+    tx: PrismaTransaction,
+    { id, resourceId }: Booking,
+  ): Promise<Payment> {
+    const resource = await tx.orm.public.Resource.where({
+      id: resourceId,
+    }).first();
+    const { priceMinor, currency } = resource!;
+    return this.payments.create(
+      { bookingId: id, amountMinor: priceMinor, currency },
+      tx.orm,
+    );
+  }
+
+  /** The latest payment, with the status that its gateway reports. */
+  private async readLatestPayment(bookingId: string): Promise<Payment | null> {
+    const payment = await this.payments.findLatest(bookingId);
+    if (!payment) return null;
+    const status = await this.askGateway(() =>
+      this.payments.readStatus(payment),
+    );
+    return { ...payment, status };
+  }
+
+  private async savePayment(
+    tx: PrismaTransaction,
+    { id, status }: Payment,
+  ): Promise<Payment> {
+    return this.payments.saveStatus(id, status, tx.orm);
+  }
+
+  /** For calls made before anything has changed, so the client can retry. */
+  private async askGateway<Result>(
+    call: () => Promise<Result>,
+  ): Promise<Result> {
+    try {
+      return await call();
+    } catch (error) {
+      if (error instanceof PaymentGatewayUnavailableError) {
+        throw new PaymentUnavailableError(error);
+      }
+      throw error;
+    }
+  }
+
+  private assertNotEnded(booking: Booking): void {
+    if (booking.status === 'EXPIRED') throw new HoldExpiredError(booking);
+    if (booking.status === 'CANCELLED') {
+      throw new BookingCancelledError(booking.id);
+    }
+  }
+}

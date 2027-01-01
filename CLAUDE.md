@@ -74,7 +74,10 @@ Things to know:
 
 - Other modules use only the `PaymentGateway` interface. They never see a gateway's
   own statuses, errors or data.
-- Never call a gateway while a resource is locked.
+- Never call a gateway while a resource is locked. Save first what is owed, so that
+  repeating the request finishes a call that failed.
+- `RELEASED`, `REFUNDED` and `FAILED` are final. Change a payment's status only through
+  `PaymentsService.saveStatus`.
 - Every gateway passes the shared tests in `payment-gateway.contract.ts`, in the
   `tests/` folder of the payments module.
 - `PAYMENT_GATEWAY` chooses the gateway for new payments. A saved payment stays with

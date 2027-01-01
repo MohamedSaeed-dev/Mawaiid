@@ -108,7 +108,9 @@ findings. Mohamed asked for it on the same day.
 - **Built so far:** the schema. Each resource has a fixed price for one booking, and
   the payment table has the gateway's name, its payment id and the statuses
   `PENDING`, `RESERVED`, `COLLECTED`, `RELEASED`, `REFUNDED` and `FAILED`. The gateway
-  interface, the mock and the tests that every gateway must pass are also built.
+  interface, the mock and the tests that every gateway must pass are also built, and so
+  is the logic for paying, confirming and cancelling. The endpoints and the error
+  answers are next.
 - **Work:**
   - Endpoints to confirm a payment and to cancel a booking. Both take the same
     resource row lock (`FOR NO KEY UPDATE`) as creation.
