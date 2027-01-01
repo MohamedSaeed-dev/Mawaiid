@@ -370,7 +370,7 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
     OpenTelemetry, which also shows where the time went but adds a system to run.
   - Where Grafana and its stores run: on the same server, which uses its memory and
     fails with it, or as a hosted service, which needs an account. The server is small
-    and already runs PostgreSQL, Redis and Kafka, so memory is measured first.
+    and will also run PostgreSQL, Redis and Kafka, so memory is measured first.
   - Which problems send an alert, and how it reaches Mohamed.
 
 ## Load test
