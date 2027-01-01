@@ -247,6 +247,13 @@
                   "kind": "scalar"
                 }
               },
+              "attempts": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -269,6 +276,16 @@
                 "type": {
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
+                }
+              },
+              "nextAttemptAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "payload": {
@@ -294,6 +311,20 @@
                     "precision": 3
                   }
                 }
+              },
+              "resourceId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "sequence": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {},
@@ -305,6 +336,9 @@
                 "aggregateType": {
                   "column": "aggregate_type"
                 },
+                "attempts": {
+                  "column": "attempts"
+                },
                 "createdAt": {
                   "column": "created_at"
                 },
@@ -314,6 +348,9 @@
                 "id": {
                   "column": "id"
                 },
+                "nextAttemptAt": {
+                  "column": "next_attempt_at"
+                },
                 "payload": {
                   "column": "payload"
                 },
@@ -322,6 +359,12 @@
                 },
                 "publishedAt": {
                   "column": "published_at"
+                },
+                "resourceId": {
+                  "column": "resource_id"
+                },
+                "sequence": {
+                  "column": "sequence"
                 }
               },
               "namespaceId": "public",
@@ -733,6 +776,15 @@
                   "dataType": "pg/text",
                   "nullable": false
                 },
+                "attempts": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
                 "created_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -759,6 +811,14 @@
                   },
                   "nullable": false
                 },
+                "next_attempt_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "payload": {
                   "codecId": "pg/jsonb@1",
                   "dataType": "pg/jsonb",
@@ -780,15 +840,39 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "resource_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "dataType": "pg/int8",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
                 }
               },
               "foreignKeys": [],
               "indexes": [
                 {
                   "columns": [
-                    "created_at"
+                    "published_at"
                   ],
-                  "name": "outbox_event_unpublished_c4bb15ef",
+                  "name": "outbox_event_published_72cc3bc9",
+                  "prefix": "outbox_event_published",
+                  "unique": false,
+                  "where": "(published = true)"
+                },
+                {
+                  "columns": [
+                    "resource_id",
+                    "sequence"
+                  ],
+                  "name": "outbox_event_unpublished_4bd00819",
                   "prefix": "outbox_event_unpublished",
                   "unique": false,
                   "where": "(published = false)"
@@ -799,7 +883,13 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "sequence"
+                  ]
+                }
+              ]
             },
             "payment": {
               "checks": [
@@ -1046,7 +1136,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "63b1ce6fd5f993b4e77c6a8387ad0ab2204b48bfb9b13fa8cfe4c6ab04e4e670"
+    "storageHash": "d3e40338ec9913de178f08445709a200463259d91215ad25ec6b0c306018d2ac"
   },
   "execution": {
     "executionHash": "2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c",

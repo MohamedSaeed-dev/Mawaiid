@@ -416,12 +416,19 @@ describe('database schema', () => {
 
   describe('outbox_event', () => {
     const record = (published: boolean, publishedAt: string | null) =>
-      db.query(
+      db.query<{ sequence: number }>(
         `INSERT INTO outbox_event
-           (aggregate_type, aggregate_id, event_type, payload, published, published_at)
-         VALUES ('booking', $1, 'booking.test', '{}', $2, $3)`,
+           (resource_id, aggregate_type, aggregate_id, event_type, payload, published, published_at)
+         VALUES ($1, 'booking', $1, 'booking.test', '{}', $2, $3)
+         RETURNING sequence::int`,
         [resourceId, published, publishedAt],
       );
+
+    it('numbers events in the order they are recorded', async () => {
+      const first = await record(false, null);
+      const second = await record(false, null);
+      expect(second.rows[0]!.sequence).toBeGreaterThan(first.rows[0]!.sequence);
+    });
 
     it('accepts unpublished and published events', async () => {
       await record(false, null);

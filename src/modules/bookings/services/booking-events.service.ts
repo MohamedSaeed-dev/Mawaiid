@@ -16,6 +16,7 @@ export class BookingEventsService {
     booking: Booking,
   ): Promise<void> {
     await this.outbox.record(tx, {
+      resourceId: booking.resourceId,
       aggregateType: 'booking',
       aggregateId: booking.id,
       eventType,

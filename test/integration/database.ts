@@ -48,11 +48,18 @@ export async function createEmptyDatabase(name: string): Promise<void> {
   await execute(adminDatabaseUrl(), `CREATE DATABASE "${name}"`);
 }
 
-/** Applies every migration. */
-export function migrateDatabase(name: string): void {
+/** Applies every migration, or only those up to and including the given one. */
+export function migrateDatabase(name: string, upTo?: string): void {
   execFileSync(
     process.execPath,
-    [prismaCli, 'db', 'migrate', '--db', testDatabaseUrl(name)],
+    [
+      prismaCli,
+      'db',
+      'migrate',
+      '--db',
+      testDatabaseUrl(name),
+      ...(upTo ? ['--to', upTo] : []),
+    ],
     { stdio: 'pipe' },
   );
 }

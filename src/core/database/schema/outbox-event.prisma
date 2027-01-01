@@ -4,15 +4,28 @@
 // it describes.
 model OutboxEvent {
   id            Uuid                   @id @default(sql`uuidv7()`)
+  // The publishing order. It matches the real order only within one resource,
+  // because its events are recorded while the resource is locked. Across
+  // resources, a lower number can be committed after a higher one.
+  sequence      BigInt                 @unique @default(autoincrement())
+  // Events of one resource are published in order, so this is their Kafka key.
+  // It is not a foreign key: an event describes the past, whatever exists now.
+  resourceId    Uuid                   @map("resource_id")
   aggregateType String                 @map("aggregate_type")
   aggregateId   Uuid                   @map("aggregate_id")
   eventType     String                 @map("event_type")
   payload       Json(storage: jsonb)
   published     Boolean                @default(false)
   publishedAt   DateTime?              @map("published_at")
+  // How often Kafka refused the event, and when to try it again.
+  attempts      Int                    @default(0)
+  nextAttemptAt DateTime?              @map("next_attempt_at")
   createdAt     DateTime               @default(now()) @map("created_at")
 
   @@check(expression: sql`published = (published_at IS NOT NULL)`, name: "outbox_event_published_matches_time")
-  @@index([createdAt], where: sql`(published = false)`, name: "outbox_event_unpublished")
+  // Finds the first unpublished event of each resource.
+  @@index([resourceId, sequence], where: sql`(published = false)`, name: "outbox_event_unpublished")
+  // Finds old published events to delete.
+  @@index([publishedAt], where: sql`(published = true)`, name: "outbox_event_published")
   @@map("outbox_event")
 }

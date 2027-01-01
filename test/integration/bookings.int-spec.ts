@@ -103,6 +103,7 @@ describe('BookingsService', () => {
     expect(await savedBookings()).toEqual([booking]);
     expect(await eventsOf(booking.id)).toMatchObject([
       {
+        resourceId,
         aggregateType: 'booking',
         eventType: 'booking.created',
         published: false,
@@ -261,6 +262,15 @@ describe('BookingsService', () => {
       expect(await eventsOf(expired.id)).toMatchObject([
         { eventType: 'booking.expired', payload: { status: 'EXPIRED' } },
       ]);
+    });
+
+    it('numbers the release of a hold before the booking that replaces it', async () => {
+      const expired = await saveHold(-1);
+      const { booking } = await bookings.create(request());
+
+      const [released] = await eventsOf(expired.id);
+      const [created] = await eventsOf(booking.id);
+      expect(released!.sequence).toBeLessThan(created!.sequence);
     });
 
     it.each([
