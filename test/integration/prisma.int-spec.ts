@@ -9,7 +9,7 @@ import { COURT } from './resources';
 const buildModule = (databaseUrl: string): Promise<TestingModule> =>
   Test.createTestingModule({ imports: [SecretsModule, PrismaModule] })
     .overrideProvider(Secrets)
-    .useValue(new Secrets(3000, databaseUrl, 15))
+    .useValue(new Secrets(3000, databaseUrl, 15, 'mock'))
     .compile();
 
 describe('PrismaService', () => {

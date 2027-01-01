@@ -34,7 +34,7 @@ describe('BookingsService', () => {
       imports: [SecretsModule, PrismaModule, BookingsModule],
     })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), HOLD_MINUTES))
+      .useValue(new Secrets(3000, testDatabaseUrl(), HOLD_MINUTES, 'mock'))
       .compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);

@@ -1,3 +1,6 @@
+import { PAYMENT_GATEWAY_NAMES } from '../../common/constants/payment-gateway.constants';
+import type { PaymentGatewayName } from '../../common/types/payment-gateway-name.type';
+
 /** The settings the application reads from its environment. */
 export class Secrets {
   constructor(
@@ -5,6 +8,8 @@ export class Secrets {
     readonly databaseUrl: string,
     /** How long an unpaid booking keeps its time. */
     readonly bookingHoldMinutes: number,
+    /** Which gateway handles new payments. */
+    readonly paymentGateway: PaymentGatewayName,
   ) {}
 }
 
@@ -31,9 +36,19 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     problems.push('BOOKING_HOLD_MINUTES must be a whole number from 1 to 1440');
   }
 
+  const gatewayName = env['PAYMENT_GATEWAY'] ?? 'mock';
+  const paymentGateway = PAYMENT_GATEWAY_NAMES.find(
+    (name) => name === gatewayName,
+  );
+  if (!paymentGateway) {
+    problems.push(
+      `PAYMENT_GATEWAY must be one of: ${PAYMENT_GATEWAY_NAMES.join(', ')}`,
+    );
+  }
+
   // Names the settings but never prints their values, which may be secret.
-  if (problems.length > 0) {
+  if (problems.length > 0 || !paymentGateway) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
   }
-  return new Secrets(port, databaseUrl, bookingHoldMinutes);
+  return new Secrets(port, databaseUrl, bookingHoldMinutes, paymentGateway);
 }

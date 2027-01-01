@@ -23,7 +23,7 @@ describe('Schema check at startup', () => {
   const start = async (): Promise<void> => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(databaseName), 15))
+      .useValue(new Secrets(3000, testDatabaseUrl(databaseName), 15, 'mock'))
       .compile();
     const app = moduleRef.createNestApplication(new NodeAdapter());
     try {
