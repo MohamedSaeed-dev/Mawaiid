@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'63b1ce6fd5f993b4e77c6a8387ad0ab2204b48bfb9b13fa8cfe4c6ab04e4e670'>;
+  StorageHashBase<'d3e40338ec9913de178f08445709a200463259d91215ad25ec6b0c306018d2ac'>;
 export type ExecutionHash =
   ExecutionHashBase<'2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c'>;
 export type ProfileHash =
@@ -374,12 +374,16 @@ export namespace Models {
   export type public_OutboxEvent = {
     aggregateId: FieldOutputTypes['public']['OutboxEvent']['aggregateId'];
     aggregateType: FieldOutputTypes['public']['OutboxEvent']['aggregateType'];
+    attempts: FieldOutputTypes['public']['OutboxEvent']['attempts'];
     createdAt: FieldOutputTypes['public']['OutboxEvent']['createdAt'];
     eventType: FieldOutputTypes['public']['OutboxEvent']['eventType'];
     id: FieldOutputTypes['public']['OutboxEvent']['id'];
+    nextAttemptAt: FieldOutputTypes['public']['OutboxEvent']['nextAttemptAt'];
     payload: FieldOutputTypes['public']['OutboxEvent']['payload'];
     published: FieldOutputTypes['public']['OutboxEvent']['published'];
     publishedAt: FieldOutputTypes['public']['OutboxEvent']['publishedAt'];
+    resourceId: FieldOutputTypes['public']['OutboxEvent']['resourceId'];
+    sequence: FieldOutputTypes['public']['OutboxEvent']['sequence'];
     readonly [RelationKeys]?: never;
   };
   export type public_Payment = {
@@ -542,6 +546,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly attempts: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
                 readonly created_at: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -561,6 +575,13 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'uuidv7()' };
+                  readonly many: false;
+                };
+                readonly next_attempt_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly payload: {
@@ -586,14 +607,37 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly resource_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sequence: {
+                  readonly dataType: 'pg/int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
+              uniques: readonly [{ readonly columns: readonly ['sequence'] }];
               indexes: readonly [
                 {
-                  readonly name: 'outbox_event_unpublished_c4bb15ef';
+                  readonly name: 'outbox_event_published_72cc3bc9';
+                  readonly prefix: 'outbox_event_published';
+                  readonly columns: readonly ['published_at'];
+                  readonly where: '(published = true)';
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'outbox_event_unpublished_4bd00819';
                   readonly prefix: 'outbox_event_unpublished';
-                  readonly columns: readonly ['created_at'];
+                  readonly columns: readonly ['resource_id', 'sequence'];
                   readonly where: '(published = false)';
                   readonly unique: false;
                 },
@@ -892,6 +936,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly attempts: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -907,6 +955,14 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly nextAttemptAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
               };
               readonly payload: {
                 readonly nullable: false;
@@ -924,6 +980,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly resourceId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly sequence: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int8@1' };
+              };
             };
             readonly relations: Record<string, never>;
             readonly storage: {
@@ -932,12 +996,16 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly aggregateId: { readonly column: 'aggregate_id' };
                 readonly aggregateType: { readonly column: 'aggregate_type' };
+                readonly attempts: { readonly column: 'attempts' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly eventType: { readonly column: 'event_type' };
                 readonly id: { readonly column: 'id' };
+                readonly nextAttemptAt: { readonly column: 'next_attempt_at' };
                 readonly payload: { readonly column: 'payload' };
                 readonly published: { readonly column: 'published' };
                 readonly publishedAt: { readonly column: 'published_at' };
+                readonly resourceId: { readonly column: 'resource_id' };
+                readonly sequence: { readonly column: 'sequence' };
               };
             };
           };
