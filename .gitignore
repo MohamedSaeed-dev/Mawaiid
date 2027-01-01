@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local environment (see .env.example)
+.env
+.env.*
+!.env.example
+
+# Private local artifact, never committed or published
+docs/showcase.html
+
+# Logs, OS and editor files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
