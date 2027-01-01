@@ -107,7 +107,8 @@ findings. Mohamed asked for it on the same day.
 
 - **Built so far:** the schema. Each resource has a fixed price for one booking, and
   the payment table has the gateway's name, its payment id and the statuses
-  `PENDING`, `RESERVED`, `COLLECTED`, `RELEASED`, `REFUNDED` and `FAILED`.
+  `PENDING`, `RESERVED`, `COLLECTED`, `RELEASED`, `REFUNDED` and `FAILED`. The gateway
+  interface, the mock and the tests that every gateway must pass are also built.
 - **Work:**
   - Endpoints to confirm a payment and to cancel a booking. Both take the same
     resource row lock (`FOR NO KEY UPDATE`) as creation.
@@ -309,6 +310,9 @@ findings. Mohamed asked for it on the same day.
   name, its payment id, and statuses for amounts that are reserved, released or
   refunded.
 - **Notes:**
+  - **Setting.** `PAYMENT_GATEWAY` is `mock` by default, which confirms bookings without
+    any money. Real payments need the setting to have no default, so that a missing
+    line can never choose the mock.
   - **Keys.** They are kept only in the local `.env` and read through
     `src/core/secrets/`. They are never committed, logged or sent in a chat.
   - **Card data.** The customer's device sends it directly to Moyasar. It must never

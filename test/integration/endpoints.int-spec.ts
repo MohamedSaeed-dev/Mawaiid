@@ -26,7 +26,7 @@ describe('HTTP endpoints', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), 15))
+      .useValue(new Secrets(3000, testDatabaseUrl(), 15, 'mock'))
       .compile();
     app = moduleRef.createNestApplication<NestNodeApplication>(
       new NodeAdapter(),

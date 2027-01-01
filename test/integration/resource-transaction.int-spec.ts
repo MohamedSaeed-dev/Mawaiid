@@ -18,7 +18,7 @@ describe('ResourceTransactionService', () => {
       imports: [SecretsModule, PrismaModule, BookingsModule],
     })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), 15))
+      .useValue(new Secrets(3000, testDatabaseUrl(), 15, 'mock'))
       .compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);

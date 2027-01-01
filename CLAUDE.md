@@ -70,6 +70,16 @@ Things to know:
 - Two simultaneous bookings can fail with a deadlock (`40P01`) as well as an
   overlap (`23P01`).
 
+## Payments
+
+- Other modules use only the `PaymentGateway` interface. They never see a gateway's
+  own statuses, errors or data.
+- Never call a gateway while a resource is locked.
+- Every gateway passes the shared tests in `payment-gateway.contract.ts`, in the
+  `tests/` folder of the payments module.
+- `PAYMENT_GATEWAY` chooses the gateway for new payments. A saved payment stays with
+  the gateway where it started.
+
 ## HTTP
 
 The application runs on the NestJS Node adapter (`@nestjs/platform-node`), not

@@ -14,7 +14,9 @@ event streaming and the transactional Outbox pattern.
   - A repeated request with the same idempotency key returns the original booking.
   - An expired hold is released when a new booking needs its time.
 - A fixed price for one booking, saved on each resource.
-- Empty modules for payments and events.
+- An interface that any payment gateway can implement, with a mock that moves no
+  money as its only implementation. Nothing calls it yet, so bookings cannot be paid.
+- An empty module for events.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
@@ -25,8 +27,7 @@ event streaming and the transactional Outbox pattern.
   every pull request.
 
 The application does not connect to Redis or Kafka yet, so recorded events are not
-published. Payments are a database
-table only, with no payment gateway.
+published.
 
 ## Tech stack
 

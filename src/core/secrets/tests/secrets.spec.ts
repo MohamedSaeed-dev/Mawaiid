@@ -9,11 +9,13 @@ describe('readSecrets', () => {
         PORT: '4000',
         DATABASE_URL,
         BOOKING_HOLD_MINUTES: '30',
+        PAYMENT_GATEWAY: 'mock',
       }),
     ).toEqual({
       port: 4000,
       databaseUrl: DATABASE_URL,
       bookingHoldMinutes: 30,
+      paymentGateway: 'mock',
     });
   });
 
@@ -34,6 +36,19 @@ describe('readSecrets', () => {
     (BOOKING_HOLD_MINUTES) => {
       expect(() => readSecrets({ DATABASE_URL, BOOKING_HOLD_MINUTES })).toThrow(
         'BOOKING_HOLD_MINUTES',
+      );
+    },
+  );
+
+  it('uses the mock gateway by default', () => {
+    expect(readSecrets({ DATABASE_URL }).paymentGateway).toBe('mock');
+  });
+
+  it.each(['', 'Mock', 'other'])(
+    'rejects payment gateway "%s"',
+    (PAYMENT_GATEWAY) => {
+      expect(() => readSecrets({ DATABASE_URL, PAYMENT_GATEWAY })).toThrow(
+        'PAYMENT_GATEWAY must be one of: mock',
       );
     },
   );
