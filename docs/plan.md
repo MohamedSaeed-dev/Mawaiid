@@ -35,21 +35,26 @@ development machine. The hosting provider does not matter to this rule.
 ### F1. Automatic tests on every pull request
 
 - **Work:** a GitHub Actions workflow that runs the unit and integration tests on
-  every pull request, with PostgreSQL, Redis and Kafka as services. Branch
-  protection on `main` then requires green checks before merging.
+  every pull request, with PostgreSQL, Redis and Kafka as services. The existing
+  "protect main" ruleset on GitHub then requires green checks before merging.
 - **Reason:** nothing runs the tests automatically today, and every guarantee in
   this project rests on them.
 - **Design change:** none.
 - **Notes:**
-  - Branch protection is a GitHub setting, not a file. It is turned on after the
-    workflow has run once, so that its check can be selected.
+  - The ruleset already requires a pull request for `main`, but no checks. It is a
+    GitHub setting, not a file. The check is added after the workflow has run once,
+    so that it can be selected.
+  - The ruleset also restricts updates to `main` to administrators, who can always
+    bypass all of its rules. Every merge is such a bypass today, so a required check
+    would not stop one. This must change for the check to have an effect.
   - It should not require an approving review. Pull requests are opened from
     Mohamed's account, and GitHub does not let authors approve their own.
   - No test uses Redis yet. It is included so that later steps can rely on it.
 - **Decisions:**
   - Define the services in the workflow, or start the existing
     `docker-compose.yml` there so that the versions are written once.
-  - Whether the rule also binds administrators. If not, Mohamed can bypass it.
+  - How the ruleset binds administrators: remove the update restriction, and then
+    remove the bypass or keep it for emergencies only.
   - Whether type check, lint, format check and build are required too.
 
 ### F2. Schema check at startup
