@@ -1,0 +1,58 @@
+{
+  "name": "mawaiid",
+  "version": "0.1.0",
+  "description": "Booking engine API that prevents double bookings at the database level",
+  "author": "",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "build": "nest build",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:prod": "node dist/main",
+    "lint": "oxlint --type-aware src/ test/",
+    "typecheck": "tsc --noEmit && tsc -p src/core/database/migrations",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.integration.config.js",
+    "db:emit": "prisma contract emit",
+    "db:plan": "prisma migration plan",
+    "db:migrate": "prisma db migrate",
+    "db:verify": "prisma db verify"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/platform-node": "^12.8.0",
+    "@prisma/orm-family-sql": "^8.0.1",
+    "@prisma/orm-framework": "^8.0.1",
+    "@prisma/orm-postgres": "^8.0.1",
+    "@prisma/orm-target-postgres": "^8.0.1",
+    "@prisma/orm-toolchain": "^8.0.1",
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "temporal-polyfill": "^1.0.9"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.1.0",
+    "@nestjs/schematics": "^12.1.0",
+    "@nestjs/testing": "^12.8.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "jest": "^30.5.2",
+    "kafkajs": "^2.2.4",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "prettier": "^3.10.3",
+    "prisma": "^8.0.2",
+    "ts-jest": "^29.4.16",
+    "typescript": "~6.0.2"
+  }
+}

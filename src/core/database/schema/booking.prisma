@@ -1,0 +1,36 @@
+// use prisma-8
+
+enum BookingStatus {
+  @@type("pg/text@1")
+  Pending   = "PENDING"
+  Confirmed = "CONFIRMED"
+  Cancelled = "CANCELLED"
+  Expired   = "EXPIRED"
+}
+
+// A resource reserved for the half-open time range [startsAt, endsAt).
+//
+// The constraint that prevents overlaps, booking_no_overlap, cannot be declared
+// here because Prisma has no syntax for exclusion constraints. It is created by
+// the raw SQL step in the first migration. Prisma cannot see it either, so
+// "prisma db verify" passes even if it is missing: the integration tests check
+// it. Always create databases with migrations, never with "prisma db init" or
+// "prisma db update", which would leave it out.
+model Booking {
+  id         Uuid          @id @default(sql`uuidv7()`)
+  resourceId Uuid          @map("resource_id")
+  startsAt   DateTime      @map("starts_at")
+  endsAt     DateTime      @map("ends_at")
+  status     BookingStatus @default(Pending)
+  // When an unpaid hold lapses. Nothing expires holds yet, so a PENDING booking
+  // keeps blocking its time until its status changes.
+  expiresAt  DateTime?     @map("expires_at")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @default(now()) @onUpdate(now()) @map("updated_at")
+  resource   Resource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  payments   Payment[]
+
+  // An empty range overlaps nothing, so it would slip past booking_no_overlap.
+  @@check(expression: sql`starts_at < ends_at`, name: "booking_starts_before_ends")
+  @@map("booking")
+}

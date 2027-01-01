@@ -1,0 +1,18 @@
+// use prisma-8
+
+// An event to publish to Kafka, written in the same transaction as the change
+// it describes.
+model OutboxEvent {
+  id            Uuid                   @id @default(sql`uuidv7()`)
+  aggregateType String                 @map("aggregate_type")
+  aggregateId   Uuid                   @map("aggregate_id")
+  eventType     String                 @map("event_type")
+  payload       Json(storage: jsonb)
+  published     Boolean                @default(false)
+  publishedAt   DateTime?              @map("published_at")
+  createdAt     DateTime               @default(now()) @map("created_at")
+
+  @@check(expression: sql`published = (published_at IS NOT NULL)`, name: "outbox_event_published_matches_time")
+  @@index([createdAt], where: sql`(published = false)`, name: "outbox_event_unpublished")
+  @@map("outbox_event")
+}

@@ -1,0 +1,38 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { AppModule } from './app.module';
+import { PrismaService } from './core/database/prisma.service';
+import { Secrets } from './core/secrets/secrets';
+import { BookingsModule } from './modules/bookings/bookings.module';
+import { EventsModule } from './modules/events/events.module';
+import { OutboxModule } from './modules/outbox/outbox.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { ResourcesModule } from './modules/resources/resources.module';
+
+describe('AppModule', () => {
+  let moduleRef: TestingModule;
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      // Compiling opens no connection, so this address is never used.
+      .overrideProvider(Secrets)
+      .useValue(new Secrets(3000, 'postgresql://unused.test/db'))
+      .compile();
+  });
+
+  afterAll(async () => {
+    await moduleRef.close();
+  });
+
+  it.each([
+    ResourcesModule,
+    BookingsModule,
+    PaymentsModule,
+    OutboxModule,
+    EventsModule,
+    PrismaService,
+  ])('wires %p', (module) => {
+    expect(moduleRef.get(module)).toBeInstanceOf(module);
+  });
+});

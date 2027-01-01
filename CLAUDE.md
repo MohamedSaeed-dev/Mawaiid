@@ -1,0 +1,63 @@
+# Instructions for Claude
+
+Mawaiid is a booking engine that prevents double bookings. Mohamed is the
+architect and reviewer. Claude writes the code.
+
+## How we work
+
+- Work in small steps. Plan first and wait for approval before writing code.
+- Do only the approved step. Then summarize what was created and decided, and
+  stop for review.
+- When a design choice has real trade-offs (locking, Kafka partitioning,
+  delivery semantics), present the options and let Mohamed choose.
+- Prefer boring, production-grade patterns. Leave no placeholder TODOs.
+- Every module has Jest unit tests for its core logic.
+- `README.md` describes only what exists.
+- At the end of each step, update `docs/showcase.html`: architecture diagram,
+  module map, decision log and results. Label planned items "target" and working
+  code "done". The file is local and private. Never commit or publish it.
+- Check changes against `REVIEW.md` before asking for a review.
+
+## Structure
+
+| Folder | Contents |
+| --- | --- |
+| `src/core/` | Application infrastructure: auth, database and migrations, cache, logger, locale, secrets |
+| `src/modules/` | Business modules: resources, bookings, payments, outbox, events |
+| `src/common/` | Components shared by several modules |
+| `test/integration/` | Tests that need the Docker services |
+
+Create a folder when its first real code arrives. Today `core/` has `database`
+and `secrets`, and `common/` does not exist yet.
+
+## Commands
+
+| Command | Use |
+| --- | --- |
+| `docker compose up -d --wait` | Start PostgreSQL, Redis, Kafka and Kafka UI |
+| `npm test` | Unit tests |
+| `npm run test:integration` | Database, application and Kafka tests |
+| `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` | Static checks and build |
+
+## Database
+
+Everything about Prisma is in `src/core/database/`. To change the schema:
+
+1. Edit the model's file in `schema/`. A new file must start with
+   `// use prisma-8`. Prisma silently skips a file without that line.
+2. Run `npm run db:emit`, then `npm run db:plan -- --name <name>`.
+3. Review the new migration, then run `npm run db:migrate`.
+
+Things to know:
+
+- Prisma cannot see `booking_no_overlap`, the constraint that prevents double
+  bookings. `prisma db verify` passes without it. The integration tests check it.
+- Create databases with migrations only. `prisma db init` and `prisma db update`
+  leave that constraint out.
+- Two simultaneous bookings can fail with a deadlock (`40P01`) as well as an
+  overlap (`23P01`).
+
+## HTTP
+
+The application runs on the NestJS Node adapter (`@nestjs/platform-node`), not
+Express. Tests must pass `new NodeAdapter()` to `createNestApplication()`.

@@ -1,0 +1,25 @@
+// use prisma-8
+
+enum PaymentStatus {
+  @@type("pg/text@1")
+  Pending   = "PENDING"
+  Succeeded = "SUCCEEDED"
+  Failed    = "FAILED"
+}
+
+// A mock payment. No payment gateway is involved.
+model Payment {
+  id          Uuid                              @id @default(sql`uuidv7()`)
+  bookingId   Uuid                              @map("booking_id")
+  // In the currency's smallest unit, so 10.50 SAR is 1050.
+  amountMinor Int                               @map("amount_minor")
+  currency    String(storage: char, length: 3)
+  status      PaymentStatus                     @default(Pending)
+  createdAt   DateTime                          @default(now()) @map("created_at")
+  updatedAt   DateTime                          @default(now()) @onUpdate(now()) @map("updated_at")
+  booking     Booking                           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@check(expression: sql`amount_minor > 0`, name: "payment_amount_positive")
+  @@check(expression: sql`currency ~ '^[A-Z]{3}$'`, name: "payment_currency_format")
+  @@map("payment")
+}

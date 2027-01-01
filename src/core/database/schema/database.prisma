@@ -1,0 +1,13 @@
+// use prisma-8
+
+// Settings for the whole schema. Every model has its own file in this folder.
+// Each file must start with "// use prisma-8": Prisma silently skips a file
+// without that line.
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+// Lets a GiST index compare resource_id with "=". The overlap constraint on
+// booking needs it.
+extension btree_gist {}
