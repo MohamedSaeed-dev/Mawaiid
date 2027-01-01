@@ -29,11 +29,20 @@ already gave on 1 January 2027:
 | Step 5, required before Step 8 | Background job: payment reconciliation | No: uses the Step 3 lifecycle |
 | Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
 | Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
-| Step 8 | Moyasar payment gateway, in test mode | No: Step 3 changed the payment table |
+| After Step 7 | Monitoring | Small: answers without the envelope, and possibly the outbox table |
+| After monitoring | Load test, first run on a development machine | No, unless the results call for it |
+| After the load test | Deployment, then the load test again on the server | Small: how the application is configured and started |
+| Step 8, after deployment | Moyasar payment gateway, in test mode | No: Step 3 changed the payment table |
 
 Mohamed set the order of F1 to F6. The places of F7, F8 and the local connections
-rule, and the step numbers from 4 to 7, are proposals. Payment reconciliation and
-Step 8 are not findings. Mohamed asked for both on the same day.
+rule, and the step numbers from 4 to 7, are proposals. Payment reconciliation,
+monitoring, the load test, deployment and Step 8 are not findings. Mohamed asked for
+them on the same day.
+
+The order after Step 7 is a proposal. Step 8 keeps its number, because other parts of
+this plan refer to it, but it comes after deployment: Moyasar's webhook needs a public
+address. Until then the live application uses the mock, so it confirms bookings without
+any money and must say so.
 
 ## Before Step 3
 
@@ -188,6 +197,8 @@ Step 8 are not findings. Mohamed asked for both on the same day.
 - **Decisions:**
   - How an instance claims the events of a resource.
   - Hold the row locks while sending to Kafka, or claim rows for a limited time.
+  - Whether an event also stores the id of the request that caused it. Monitoring needs
+    it to follow a request into Kafka, and adding it later means another migration.
   - Retention period, and delete or archive.
 
 ## Step 5: background job
@@ -297,6 +308,97 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
   - Whether the rate limiter uses Redis, which would be its first use in the
     application, and what happens when Redis is down.
 
+## Monitoring
+
+- **Work:**
+  - A health endpoint that says whether the application runs and can serve requests.
+  - Metrics for what can go wrong without an error: how long requests wait for a
+    resource, how often they end as busy, the age of the oldest unpublished event, the
+    age of the oldest payment that is not finished, and holds that are overdue to expire.
+  - Request tracing, so that everything one request caused can be found.
+- **Reason:** deploying without a health check and without seeing stuck payments is
+  deploying blind. Monitoring is also one of the project's learning goals.
+- **Why here:** it is required before deployment. It also shows what limits the speed
+  in the load test. The publisher and the background job that it watches exist by then.
+- **Design change, small:**
+  - Metrics tools expect their own text format, so a metrics endpoint cannot use the
+    answer envelope. That rule needs a written exception.
+  - Following a request into Kafka needs its id in the outbox. Step 4 decides this.
+- **Notes:**
+  - The health endpoint is called without a user, so F5 and the rate limit of F6 must
+    leave room for it.
+  - Metrics are never public. They show how the business runs.
+  - Kafka being down must not make the application count as unhealthy. Bookings still
+    work, and the outbox keeps the events until Kafka is back.
+  - Logs and metrics never contain secrets or payment data.
+- **Decided:** Grafana shows the dashboards.
+- **Decisions:**
+  - What feeds Grafana. It only displays data, so the metrics need a store, such as
+    Prometheus. Logs and traces each need their own if they are shown there too.
+  - Tracing: one id for each request in every log line, which is simple, or
+    OpenTelemetry, which also shows where the time went but adds a system to run.
+  - Where Grafana and its stores run: on the same server, which uses its memory and
+    fails with it, or as a hosted service, which needs an account. The server is small
+    and will also run PostgreSQL, Redis and Kafka, so memory is measured first.
+  - Which problems send an alert, and how it reaches Mohamed.
+
+## Load test
+
+- **Work:** a repeatable test that sends many simultaneous bookings, first for one
+  resource and then across different resources. It reports response times, requests
+  per second and refusals. After each run it checks that no bookings overlap.
+- **Reason:** the current tests prove that the results are correct, not that they come
+  quickly.
+- **Why here:** authentication and the limits of Step 7 add work to every booking, so
+  earlier numbers would be out of date. It runs again on the server after deployment,
+  because numbers from a development machine do not represent it.
+- **Design change:** none planned. Requests for one resource take turns by design, so
+  that case is expected to be the slower one. If it is too slow, the lock from Step 2 is
+  discussed again with these numbers.
+- **Notes:**
+  - The rate limit and the cap of Step 7 would refuse most of the test. It needs many
+    test users or its own settings, never a switch that turns protection off in the
+    live application.
+  - It uses the mock gateway only, never Moyasar.
+  - On the server it runs from another machine, or it competes with the application
+    for the processor. It runs before the live link is shared, with its own data.
+  - Each result is recorded with the machine, the settings and the commit.
+  - It does not run on pull requests. Shared runners give unsteady numbers.
+- **Decisions:**
+  - The tool.
+  - The target numbers, which are set before the first run.
+
+## Deployment
+
+- **Work:**
+  1. Package the application, and write the production setup for it and its services.
+  2. Put it on the server behind HTTPS.
+  3. Run the load test again there.
+  4. Complete `README.md` with the live link, an architecture diagram and the load test
+     result.
+- **Reason:** a live link, a README that explains the design and a measured number are
+  the project's finish line.
+- **Requires:** F5, F6 and monitoring. It also needs the server, which does not exist
+  yet. The steps before this one do not wait for it.
+- **Design change, small:** the listening address becomes a setting, as proposed for F5.
+  Migrations run before each start, because the application refuses to start without
+  them.
+- **Notes:**
+  - Only the HTTPS port is public. PostgreSQL, Redis, Kafka, Kafka UI, metrics and the
+    application's own port are not. If Grafana runs on the server, it is not either.
+  - `docker-compose.yml` and `.env.example` are for development. The server gets its own
+    passwords, which never enter the repository.
+  - The live application uses the mock until Step 8, so it says that it is a
+    demonstration and that no payment is real.
+  - The README changes only after the live link works, because it describes only what
+    exists.
+- **Decisions:**
+  - The domain name.
+  - Deploy by hand, or from GitHub after a merge. The second needs access to the server
+    stored in GitHub.
+  - Backups: how often, where they are kept, and a test that restores one.
+  - How to go back to the previous version, including after a migration.
+
 ## Step 8: Moyasar payment gateway
 
 - **Work:** a Moyasar implementation of the interface from Step 3, in test mode with
@@ -304,7 +406,12 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
 - **Reason:** the project includes real payments through Moyasar, and a second
   implementation shows that the interface does not depend on one gateway.
 - **Why here:** Moyasar reports payments by calling an address that it can reach from
-  the internet (a webhook). The deployment gate forbids one until F5 and F6 are done.
+  the internet (a webhook). Deployment provides that address, after F5 and F6 are done.
+  This puts Step 8 after the project's finish line, so the live link does not wait for
+  Moyasar.
+- **Alternative:** build everything except the webhook before deployment, with
+  reconciliation asking Moyasar for each payment's state, and add the webhook after.
+  Real test payments then come earlier, but the step is split in two.
 - **Requires:** payment reconciliation from Step 5, before this step handles real
   money.
 - **Design change:** none expected to the payment table. Step 3 added the gateway's
@@ -343,4 +450,6 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
 
 This was planned earlier, and the review did not place it:
 
-- The Kafka consumer that handles repeated events safely
+- The Kafka consumer that handles repeated events safely. Without it, the live
+  application publishes events that nothing reads. Whether it belongs before the finish
+  line is a decision for Mohamed.
