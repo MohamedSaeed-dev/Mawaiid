@@ -6,6 +6,7 @@ import { SecretsModule } from '../../src/core/secrets/secrets.module';
 import { BookingsModule } from '../../src/modules/bookings/bookings.module';
 import { ResourceTransactionService } from '../../src/modules/bookings/services/resource-transaction.service';
 import { testDatabaseUrl } from './database';
+import { testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
 
 describe('ResourceTransactionService', () => {
@@ -18,7 +19,9 @@ describe('ResourceTransactionService', () => {
       imports: [SecretsModule, PrismaModule, BookingsModule],
     })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), 15, 'mock'))
+      .useValue(
+        new Secrets(3000, testDatabaseUrl(), 15, 'mock', testKafkaBrokers()),
+      )
       .compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);

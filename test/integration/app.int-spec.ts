@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../../src/app.module';
 import { Secrets } from '../../src/core/secrets/secrets';
 import { testDatabaseUrl } from './database';
+import { testKafkaBrokers } from './kafka';
 
 describe('Application', () => {
   let app: NestNodeApplication;
@@ -10,7 +11,9 @@ describe('Application', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), 15, 'mock'))
+      .useValue(
+        new Secrets(3000, testDatabaseUrl(), 15, 'mock', testKafkaBrokers()),
+      )
       .compile();
     app = moduleRef.createNestApplication<NestNodeApplication>(
       new NodeAdapter(),

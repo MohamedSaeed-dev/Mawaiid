@@ -17,7 +17,11 @@ describe('AppModule', () => {
     })
       // Compiling opens no connection, so this address is never used.
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock'))
+      .useValue(
+        new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock', [
+          '127.0.0.1:1',
+        ]),
+      )
       .compile();
   });
 

@@ -16,6 +16,7 @@ import { BookingsModule } from '../../src/modules/bookings/bookings.module';
 import { BookingsService } from '../../src/modules/bookings/services/bookings.service';
 import { OutboxService } from '../../src/modules/outbox/services/outbox.service';
 import { testDatabaseUrl } from './database';
+import { testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
 
 const HOLD_MINUTES = 15;
@@ -34,7 +35,15 @@ describe('BookingsService', () => {
       imports: [SecretsModule, PrismaModule, BookingsModule],
     })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), HOLD_MINUTES, 'mock'))
+      .useValue(
+        new Secrets(
+          3000,
+          testDatabaseUrl(),
+          HOLD_MINUTES,
+          'mock',
+          testKafkaBrokers(),
+        ),
+      )
       .compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);

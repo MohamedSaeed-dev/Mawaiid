@@ -5,7 +5,9 @@ import { PaymentGatewaysService } from '../services/payment-gateways.service';
 describe('PaymentGatewaysService', () => {
   const mock = new MockPaymentGateway();
   const gateways = new PaymentGatewaysService(
-    new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock'),
+    new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock', [
+      '127.0.0.1:1',
+    ]),
     mock,
   );
 

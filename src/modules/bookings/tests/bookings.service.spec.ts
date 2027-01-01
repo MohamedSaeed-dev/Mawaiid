@@ -18,7 +18,9 @@ describe('BookingsService', () => {
   const service = new BookingsService(
     { run } as unknown as ResourceTransactionService,
     new BookingEventsService(new OutboxService()),
-    new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock'),
+    new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock', [
+      '127.0.0.1:1',
+    ]),
   );
   const request: BookingRequest = {
     resourceId: '0197a000-0000-7000-8000-00000000000a',

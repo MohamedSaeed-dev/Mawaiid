@@ -25,6 +25,7 @@ import {
 } from '../../src/modules/payments/errors/payment.errors';
 import { MockPaymentGateway } from '../../src/modules/payments/services/mock-payment-gateway.service';
 import { testDatabaseUrl } from './database';
+import { testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
 
 const MINUTE = 60 * 1000;
@@ -44,7 +45,9 @@ describe('BookingLifecycleService', () => {
       imports: [SecretsModule, PrismaModule, BookingsModule],
     })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), 15, 'mock'))
+      .useValue(
+        new Secrets(3000, testDatabaseUrl(), 15, 'mock', testKafkaBrokers()),
+      )
       .compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);

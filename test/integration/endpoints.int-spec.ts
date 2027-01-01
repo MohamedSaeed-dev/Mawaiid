@@ -18,6 +18,7 @@ import { PaymentGatewayUnavailableError } from '../../src/modules/payments/error
 import { MockPaymentGateway } from '../../src/modules/payments/services/mock-payment-gateway.service';
 import { ResourcesService } from '../../src/modules/resources/services/resources.service';
 import { testDatabaseUrl } from './database';
+import { testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
 
 describe('HTTP endpoints', () => {
@@ -28,7 +29,9 @@ describe('HTTP endpoints', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(), 15, 'mock'))
+      .useValue(
+        new Secrets(3000, testDatabaseUrl(), 15, 'mock', testKafkaBrokers()),
+      )
       .compile();
     app = moduleRef.createNestApplication<NestNodeApplication>(
       new NodeAdapter(),

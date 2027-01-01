@@ -9,6 +9,7 @@ import {
   migrateDatabase,
   testDatabaseUrl,
 } from './database';
+import { testKafkaBrokers } from './kafka';
 
 // A database of its own, because these tests damage it on purpose.
 const databaseName = 'mawaiid_startup_test';
@@ -23,7 +24,15 @@ describe('Schema check at startup', () => {
   const start = async (): Promise<void> => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Secrets)
-      .useValue(new Secrets(3000, testDatabaseUrl(databaseName), 15, 'mock'))
+      .useValue(
+        new Secrets(
+          3000,
+          testDatabaseUrl(databaseName),
+          15,
+          'mock',
+          testKafkaBrokers(),
+        ),
+      )
       .compile();
     const app = moduleRef.createNestApplication(new NodeAdapter());
     try {
