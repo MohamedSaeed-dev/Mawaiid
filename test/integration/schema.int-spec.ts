@@ -27,7 +27,8 @@ describe('database schema', () => {
 
   const createResource = async (): Promise<string> => {
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO resource (name) VALUES ('Court') RETURNING id`,
+      `INSERT INTO resource (name, price_minor, currency)
+       VALUES ('Court', 10000, 'SAR') RETURNING id`,
     );
     return rows[0]!.id;
   };
@@ -313,13 +314,47 @@ describe('database schema', () => {
     });
   });
 
+  describe('resource', () => {
+    it.each([
+      ['a zero price', 0, 'SAR', CHECK_VIOLATION],
+      ['a negative price', -1, 'SAR', CHECK_VIOLATION],
+      ['a lowercase currency', 10000, 'sar', CHECK_VIOLATION],
+      ['a missing price', null, 'SAR', NOT_NULL_VIOLATION],
+      ['a missing currency', 10000, null, NOT_NULL_VIOLATION],
+    ])('rejects %s', async (_name, price, currency, code) => {
+      await expect(
+        db.query(
+          `INSERT INTO resource (name, price_minor, currency)
+           VALUES ('Court', $1, $2)`,
+          [price, currency],
+        ),
+      ).rejects.toMatchObject({ code });
+    });
+  });
+
   describe('payment', () => {
-    const pay = async (amount: number, currency: string): Promise<string> => {
-      const bookingId = await book(at('10:00'), at('11:00'));
+    const pay = async (
+      amount: number,
+      currency: string,
+      {
+        gateway = 'mock',
+        gatewayPaymentId = null,
+        status = 'PENDING',
+      }: {
+        gateway?: string | null;
+        gatewayPaymentId?: string | null;
+        status?: string;
+      } = {},
+    ): Promise<string> => {
+      // A cancelled booking blocks no time, so one test can pay several times.
+      const bookingId = await book(at('10:00'), at('11:00'), {
+        status: 'CANCELLED',
+      });
       await db.query(
-        `INSERT INTO payment (booking_id, amount_minor, currency)
-         VALUES ($1, $2, $3)`,
-        [bookingId, amount, currency],
+        `INSERT INTO payment
+           (booking_id, gateway, gateway_payment_id, amount_minor, currency, status)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [bookingId, gateway, gatewayPaymentId, amount, currency, status],
       );
       return bookingId;
     };
@@ -339,6 +374,43 @@ describe('database schema', () => {
       await expect(pay(amount, currency)).rejects.toMatchObject({
         code: CHECK_VIOLATION,
       });
+    });
+
+    it.each([
+      'PENDING',
+      'RESERVED',
+      'COLLECTED',
+      'RELEASED',
+      'REFUNDED',
+      'FAILED',
+    ])('accepts the status %s', async (status) => {
+      await expect(pay(1050, 'SAR', { status })).resolves.toBeDefined();
+    });
+
+    it('rejects an unknown status', async () => {
+      await expect(
+        pay(1050, 'SAR', { status: 'SUCCEEDED' }),
+      ).rejects.toMatchObject({ code: CHECK_VIOLATION });
+    });
+
+    it('requires a gateway', async () => {
+      await expect(pay(1050, 'SAR', { gateway: null })).rejects.toMatchObject({
+        code: NOT_NULL_VIOLATION,
+      });
+    });
+
+    it('accepts one payment id only once at each gateway', async () => {
+      const gatewayPaymentId = randomUUID();
+      await pay(1050, 'SAR', { gatewayPaymentId });
+      await pay(1050, 'SAR', { gatewayPaymentId, gateway: 'other' });
+      await expect(
+        pay(1050, 'SAR', { gatewayPaymentId }),
+      ).rejects.toMatchObject({ code: UNIQUE_VIOLATION });
+    });
+
+    it('accepts many payments that have not started at the gateway', async () => {
+      await pay(1050, 'SAR');
+      await expect(pay(1050, 'SAR')).resolves.toBeDefined();
     });
   });
 

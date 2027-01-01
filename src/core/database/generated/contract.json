@@ -54,8 +54,20 @@
                 "value": "PENDING"
               },
               {
-                "name": "Succeeded",
-                "value": "SUCCEEDED"
+                "name": "Reserved",
+                "value": "RESERVED"
+              },
+              {
+                "name": "Collected",
+                "value": "COLLECTED"
+              },
+              {
+                "name": "Released",
+                "value": "RELEASED"
+              },
+              {
+                "name": "Refunded",
+                "value": "REFUNDED"
               },
               {
                 "name": "Failed",
@@ -352,6 +364,20 @@
                   }
                 }
               },
+              "gateway": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "gatewayPaymentId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -415,6 +441,12 @@
                 "currency": {
                   "column": "currency"
                 },
+                "gateway": {
+                  "column": "gateway"
+                },
+                "gatewayPaymentId": {
+                  "column": "gateway_payment_id"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -441,6 +473,16 @@
                   }
                 }
               },
+              "currency": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/char@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 3
+                  }
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -452,6 +494,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "priceMinor": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
               },
@@ -488,11 +537,17 @@
                 "createdAt": {
                   "column": "created_at"
                 },
+                "currency": {
+                  "column": "currency"
+                },
                 "id": {
                   "column": "id"
                 },
                 "name": {
                   "column": "name"
+                },
+                "priceMinor": {
+                  "column": "price_minor"
                 },
                 "updatedAt": {
                   "column": "updated_at"
@@ -759,8 +814,8 @@
                   "prefix": "payment_currency_format"
                 },
                 {
-                  "expression": "\"status\" IN ('PENDING', 'SUCCEEDED', 'FAILED')",
-                  "name": "payment_status_check_91efd13f",
+                  "expression": "\"status\" IN ('PENDING', 'RESERVED', 'COLLECTED', 'RELEASED', 'REFUNDED', 'FAILED')",
+                  "name": "payment_status_check_ce19f874",
                   "prefix": "payment_status_check"
                 }
               ],
@@ -794,6 +849,16 @@
                   "typeParams": {
                     "length": 3
                   }
+                },
+                "gateway": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "gateway_payment_id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/uuid@1",
@@ -869,9 +934,28 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "gateway",
+                    "gateway_payment_id"
+                  ]
+                }
+              ]
             },
             "resource": {
+              "checks": [
+                {
+                  "expression": "currency ~ '^[A-Z]{3}$'",
+                  "name": "resource_currency_format_c6d8a335",
+                  "prefix": "resource_currency_format"
+                },
+                {
+                  "expression": "price_minor > 0",
+                  "name": "resource_price_positive_b2dd20cc",
+                  "prefix": "resource_price_positive"
+                }
+              ],
               "columns": {
                 "created_at": {
                   "codecId": "pg/timestamptz-date@1",
@@ -883,6 +967,14 @@
                   "nullable": false,
                   "typeParams": {
                     "precision": 3
+                  }
+                },
+                "currency": {
+                  "codecId": "sql/char@1",
+                  "dataType": "pg/char",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 3
                   }
                 },
                 "id": {
@@ -897,6 +989,11 @@
                 "name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": false
+                },
+                "price_minor": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
                   "nullable": false
                 },
                 "updated_at": {
@@ -936,7 +1033,10 @@
               "kind": "valueSet",
               "values": [
                 "PENDING",
-                "SUCCEEDED",
+                "RESERVED",
+                "COLLECTED",
+                "RELEASED",
+                "REFUNDED",
                 "FAILED"
               ]
             }
@@ -946,7 +1046,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6869fcf63cca5f19eaf0505e0dcd5ceba9d63bd25b7213aa94310cc8e586bcac"
+    "storageHash": "63b1ce6fd5f993b4e77c6a8387ad0ab2204b48bfb9b13fa8cfe4c6ab04e4e670"
   },
   "execution": {
     "executionHash": "2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c",

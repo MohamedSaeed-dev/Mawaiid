@@ -13,6 +13,7 @@ event streaming and the transactional Outbox pattern.
   - Requests for the same resource take turns, so only one can get a given time.
   - A repeated request with the same idempotency key returns the original booking.
   - An expired hold is released when a new booking needs its time.
+- A fixed price for one booking, saved on each resource.
 - Empty modules for payments and events.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
@@ -41,7 +42,13 @@ table only, with no payment gateway.
 
 Requests and responses are JSON. Times are ISO 8601 with a UTC offset.
 
-`POST /resources` takes a `name` and answers 201 with the new resource.
+`POST /resources` takes a `name`, the price of one booking and its currency, and
+answers 201 with the new resource. The price is in the currency's smallest unit, so
+`10000` is 100.00 SAR. It is the same for a booking of any length.
+
+```json
+{ "name": "Court 1", "priceMinor": 10000, "currency": "SAR" }
+```
 
 `POST /bookings` needs an `Idempotency-Key` header with a UUID that is new for each
 booking. To retry a request, send it again with the same key.

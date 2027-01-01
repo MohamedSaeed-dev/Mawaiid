@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const resourceResponseSchema = z.object({
   id: z.uuid(),
   name: z.string(),
+  priceMinor: z.int(),
+  currency: z.string(),
   createdAt: z.date(),
 });
 

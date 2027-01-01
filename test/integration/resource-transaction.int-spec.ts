@@ -6,6 +6,7 @@ import { SecretsModule } from '../../src/core/secrets/secrets.module';
 import { BookingsModule } from '../../src/modules/bookings/bookings.module';
 import { ResourceTransactionService } from '../../src/modules/bookings/services/resource-transaction.service';
 import { testDatabaseUrl } from './database';
+import { COURT } from './resources';
 
 describe('ResourceTransactionService', () => {
   let moduleRef: TestingModule;
@@ -29,7 +30,7 @@ describe('ResourceTransactionService', () => {
   });
 
   const createResource = async (): Promise<string> =>
-    (await prisma.client.orm.public.Resource.create({ name: 'Court' })).id;
+    (await prisma.client.orm.public.Resource.create(COURT)).id;
 
   it('completes both transactions after a real deadlock', async () => {
     const [a, b] = [await createResource(), await createResource()];

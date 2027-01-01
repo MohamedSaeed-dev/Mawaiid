@@ -7,7 +7,15 @@ import type { Resource } from '../types/resource.type';
 export class ResourcesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create({ name }: CreateResourceDto): Promise<Resource> {
-    return this.prisma.client.orm.public.Resource.create({ name });
+  async create({
+    name,
+    priceMinor,
+    currency,
+  }: CreateResourceDto): Promise<Resource> {
+    return this.prisma.client.orm.public.Resource.create({
+      name,
+      priceMinor,
+      currency,
+    });
   }
 }

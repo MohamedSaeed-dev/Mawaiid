@@ -16,6 +16,7 @@ import { BookingsModule } from '../../src/modules/bookings/bookings.module';
 import { BookingsService } from '../../src/modules/bookings/services/bookings.service';
 import { OutboxService } from '../../src/modules/outbox/services/outbox.service';
 import { testDatabaseUrl } from './database';
+import { COURT } from './resources';
 
 const HOLD_MINUTES = 15;
 const MINUTE = 60 * 1000;
@@ -45,7 +46,7 @@ describe('BookingsService', () => {
   });
 
   const createResource = async (): Promise<string> =>
-    (await prisma.client.orm.public.Resource.create({ name: 'Court' })).id;
+    (await prisma.client.orm.public.Resource.create(COURT)).id;
 
   // A new resource per test keeps tests independent of each other.
   beforeEach(async () => {
