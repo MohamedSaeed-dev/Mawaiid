@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { OutboxService } from './outbox.service';
+import { OutboxService } from './services/outbox.service';
 
 /** Owns the outbox_event table that records events to publish. */
 @Module({

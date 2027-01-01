@@ -1,14 +1,14 @@
 import { SqlQueryError } from '@prisma/orm-family-sql/errors';
-import type { PrismaService } from '../../core/database/prisma.service';
-import { Secrets } from '../../core/secrets/secrets';
-import { OutboxService } from '../outbox/outbox.service';
-import type { BookingRequest } from './interfaces/booking-request.interface';
+import type { PrismaService } from '../../../core/database/services/prisma.service';
+import { Secrets } from '../../../core/secrets/secrets';
+import { OutboxService } from '../../outbox/services/outbox.service';
+import type { BookingRequest } from '../interfaces/booking-request.interface';
 import {
   BookingBusyError,
   IdempotencyKeyReusedError,
   InvalidBookingTimesError,
   TimeTakenError,
-} from './booking.errors';
+} from '../booking.errors';
 import { BookingsService } from './bookings.service';
 
 // How the service reacts to database errors. What happens inside the

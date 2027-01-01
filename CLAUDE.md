@@ -27,7 +27,8 @@ architect and reviewer. Claude writes the code.
 | `src/common/` | Components shared by several modules |
 | `test/integration/` | Tests that need the Docker services |
 
-Each module keeps its interfaces, types, enums and constants in its own
+Each module keeps its services and controllers in `services/` and `controllers/`.
+It keeps its interfaces, types, enums and constants in its own
 `interfaces/`, `types/`, `enums/` and `constants/` folders, never inside a
 service or controller. Shared ones go under `src/common/`.
 

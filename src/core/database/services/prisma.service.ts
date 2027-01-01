@@ -5,9 +5,9 @@ import {
 } from '@nestjs/common';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
-import { Secrets } from '../secrets/secrets';
-import type { Contract } from './generated/contract';
-import contractJson from './generated/contract.json';
+import { Secrets } from '../../secrets/secrets';
+import type { Contract } from '../generated/contract';
+import contractJson from '../generated/contract.json';
 
 const createClient = (url: string) =>
   postgres({ contract: contractFromJson<Contract>(contractJson), url });

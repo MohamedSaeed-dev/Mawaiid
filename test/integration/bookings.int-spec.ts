@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaModule } from '../../src/core/database/prisma.module';
-import { PrismaService } from '../../src/core/database/prisma.service';
+import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
 import { SecretsModule } from '../../src/core/secrets/secrets.module';
 import type { BookingRequest } from '../../src/modules/bookings/interfaces/booking-request.interface';
@@ -13,8 +13,8 @@ import {
   TimeTakenError,
 } from '../../src/modules/bookings/booking.errors';
 import { BookingsModule } from '../../src/modules/bookings/bookings.module';
-import { BookingsService } from '../../src/modules/bookings/bookings.service';
-import { OutboxService } from '../../src/modules/outbox/outbox.service';
+import { BookingsService } from '../../src/modules/bookings/services/bookings.service';
+import { OutboxService } from '../../src/modules/outbox/services/outbox.service';
 import { testDatabaseUrl } from './database';
 
 const HOLD_MINUTES = 15;

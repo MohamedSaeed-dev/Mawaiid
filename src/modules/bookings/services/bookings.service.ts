@@ -2,33 +2,33 @@ import { Injectable } from '@nestjs/common';
 import {
   databaseErrorCode,
   violatesConstraint,
-} from '../../core/database/database-error';
-import { DatabaseErrorCode } from '../../core/database/enums/database-error-code.enum';
-import { PrismaService } from '../../core/database/prisma.service';
-import type { PrismaTransaction } from '../../core/database/types/prisma-transaction.type';
-import { Secrets } from '../../core/secrets/secrets';
-import { OutboxService } from '../outbox/outbox.service';
+} from '../../../core/database/database-error';
+import { DatabaseErrorCode } from '../../../core/database/enums/database-error-code.enum';
+import { PrismaService } from '../../../core/database/services/prisma.service';
+import type { PrismaTransaction } from '../../../core/database/types/prisma-transaction.type';
+import { Secrets } from '../../../core/secrets/secrets';
+import { OutboxService } from '../../outbox/services/outbox.service';
 import {
   assertStartsInFuture,
   assertValidLength,
   isSameRequest,
-} from './booking-rules';
+} from '../booking-rules';
 import {
   BookingBusyError,
   IdempotencyKeyReusedError,
   ResourceNotFoundError,
   TimeTakenError,
-} from './booking.errors';
+} from '../booking.errors';
 import {
   IDEMPOTENCY_KEY_CONSTRAINT,
   LOCK_TIMEOUT_MS,
   MAX_DEADLOCK_RETRIES,
   NO_OVERLAP_CONSTRAINT,
-} from './constants/booking.constants';
-import { BookingEventType } from './enums/booking-event-type.enum';
-import type { BookingRequest } from './interfaces/booking-request.interface';
-import type { BookingResult } from './interfaces/booking-result.interface';
-import type { Booking } from './types/booking.type';
+} from '../constants/booking.constants';
+import { BookingEventType } from '../enums/booking-event-type.enum';
+import type { BookingRequest } from '../interfaces/booking-request.interface';
+import type { BookingResult } from '../interfaces/booking-result.interface';
+import type { Booking } from '../types/booking.type';
 
 @Injectable()
 export class BookingsService {

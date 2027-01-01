@@ -1,6 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaModule } from '../../src/core/database/prisma.module';
-import { PrismaService } from '../../src/core/database/prisma.service';
+import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
 import { SecretsModule } from '../../src/core/secrets/secrets.module';
 import { testDatabaseUrl } from './database';

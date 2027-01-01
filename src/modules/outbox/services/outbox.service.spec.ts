@@ -1,4 +1,4 @@
-import type { PrismaTransaction } from '../../core/database/types/prisma-transaction.type';
+import type { PrismaTransaction } from '../../../core/database/types/prisma-transaction.type';
 import { OutboxService } from './outbox.service';
 
 describe('OutboxService', () => {

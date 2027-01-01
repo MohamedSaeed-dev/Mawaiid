@@ -1,6 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { AppModule } from './app.module';
-import { PrismaService } from './core/database/prisma.service';
+import { PrismaService } from './core/database/services/prisma.service';
 import { Secrets } from './core/secrets/secrets';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { EventsModule } from './modules/events/events.module';

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { PrismaTransaction } from '../../core/database/types/prisma-transaction.type';
-import type { OutboxRecord } from './interfaces/outbox-record.interface';
+import type { PrismaTransaction } from '../../../core/database/types/prisma-transaction.type';
+import type { OutboxRecord } from '../interfaces/outbox-record.interface';
 
 @Injectable()
 export class OutboxService {
