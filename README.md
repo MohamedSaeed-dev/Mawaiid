@@ -41,7 +41,7 @@ published.
 | API | NestJS 12 on its Node adapter (`node:http`, no Express), TypeScript (strict mode), Zod |
 | Database | PostgreSQL 18, Prisma 8 |
 | Cache | Redis 8 (runs in Docker, not used yet) |
-| Events | Kafka 3.9 in KRaft mode, kafkajs (used only by a test so far) |
+| Events | Kafka 4.3 in KRaft mode, Confluent's JavaScript client (used only by a test so far) |
 | Tests | Jest |
 
 ## API
