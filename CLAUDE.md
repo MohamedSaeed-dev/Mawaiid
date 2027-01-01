@@ -28,8 +28,9 @@ architect and reviewer. Claude writes the code.
 | `test/integration/` | Tests that need the Docker services |
 
 Each module keeps its services, controllers, business rules, error classes and
-unit tests in `services/`, `controllers/`, `rules/`, `errors/` and `tests/`. Its interfaces, types, enums
-and constants are in `interfaces/`, `types/`, `enums/` and `constants/`, never
+unit tests in `services/`, `controllers/`, `rules/`, `errors/` and `tests/`.
+DTOs are in `dtos/` and are defined with Zod. Its interfaces, types, enums and
+constants are in `interfaces/`, `types/`, `enums/` and `constants/`, never
 inside a service or controller. Shared ones go under `src/common/`.
 
 Create a folder when its first real code arrives. Today `core/` has `database`
@@ -66,3 +67,7 @@ Things to know:
 
 The application runs on the NestJS Node adapter (`@nestjs/platform-node`), not
 Express. Tests must pass `new NodeAdapter()` to `createNestApplication()`.
+
+`AppModule` validates every parameter that has a schema, such as
+`@Body({ schema })`, and every response with `@SerializeOptions({ schema })`. A
+parameter without a schema is not validated.

@@ -12,6 +12,7 @@ Check every change against these rules before it is merged.
 - Services, controllers, business rules, error classes and unit tests are in
   their module's `services/`, `controllers/`, `rules/`, `errors/` and `tests/`
   folders.
+- DTOs are in their module's `dtos/` folder and are defined with Zod.
 - Interfaces, types, enums and constants are in their module's `interfaces/`,
   `types/`, `enums/` and `constants/` folders. Shared ones are in the same folders under `src/common/`.
   Services and controllers import them and declare none.

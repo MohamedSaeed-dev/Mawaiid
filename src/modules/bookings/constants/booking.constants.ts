@@ -12,3 +12,6 @@ export const NO_OVERLAP_CONSTRAINT = 'booking_no_overlap';
 
 /** The database constraint that rejects a repeated idempotency key. */
 export const IDEMPOTENCY_KEY_CONSTRAINT = 'booking_idempotency_key_key';
+
+/** When a client should try again after a 503 answer. */
+export const RETRY_AFTER_SECONDS = 3;
