@@ -12,6 +12,11 @@ export class Secrets {
     readonly paymentGateway: PaymentGatewayName,
     /** The addresses of the Kafka brokers, each as host:port. */
     readonly kafkaBrokers: readonly string[],
+    /**
+     * Whether this instance fills the history of each booking. It is off unless
+     * asked for, so that a test never takes events from the real topic.
+     */
+    readonly bookingHistoryConsumer = false,
   ) {}
 }
 
@@ -60,6 +65,11 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     problems.push('KAFKA_BROKERS must be a comma-separated list of host:port');
   }
 
+  const historyConsumer = env['BOOKING_HISTORY_CONSUMER'] ?? 'on';
+  if (!['on', 'off'].includes(historyConsumer)) {
+    problems.push('BOOKING_HISTORY_CONSUMER must be on or off');
+  }
+
   // Names the settings but never prints their values, which may be secret.
   if (problems.length > 0 || !paymentGateway) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
@@ -70,5 +80,6 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     bookingHoldMinutes,
     paymentGateway,
     kafkaBrokers,
+    historyConsumer === 'on',
   );
 }

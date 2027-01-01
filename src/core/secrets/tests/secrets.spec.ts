@@ -13,6 +13,7 @@ describe('readSecrets', () => {
         ...REQUIRED,
         BOOKING_HOLD_MINUTES: '30',
         PAYMENT_GATEWAY: 'mock',
+        BOOKING_HISTORY_CONSUMER: 'off',
       }),
     ).toEqual({
       port: 4000,
@@ -20,6 +21,7 @@ describe('readSecrets', () => {
       bookingHoldMinutes: 30,
       paymentGateway: 'mock',
       kafkaBrokers: [KAFKA_BROKERS],
+      bookingHistoryConsumer: false,
     });
   });
 
@@ -86,6 +88,19 @@ describe('readSecrets', () => {
       'KAFKA_BROKERS',
     );
   });
+
+  it('fills the booking history by default', () => {
+    expect(readSecrets(REQUIRED).bookingHistoryConsumer).toBe(true);
+  });
+
+  it.each(['', 'true', 'OFF'])(
+    'rejects booking history consumer "%s"',
+    (BOOKING_HISTORY_CONSUMER) => {
+      expect(() =>
+        readSecrets({ ...REQUIRED, BOOKING_HISTORY_CONSUMER }),
+      ).toThrow('BOOKING_HISTORY_CONSUMER');
+    },
+  );
 
   it('reports every problem without printing values', () => {
     const read = () =>
