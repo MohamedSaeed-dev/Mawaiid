@@ -9,8 +9,8 @@ Check every change against these rules before it is merged.
 - Prisma has its own module that contains everything about it: service, schema,
   generated contract and migrations. Nothing else creates a Prisma client or a
   database connection.
-- Services and controllers are in their module's `services/` and `controllers/`
-  folders.
+- Services, controllers, business rules and unit tests are in their module's
+  `services/`, `controllers/`, `rules/` and `tests/` folders.
 - Interfaces, types, enums and constants are in their module's `interfaces/`,
   `types/`, `enums/` and `constants/` folders. Shared ones are in the same folders under `src/common/`.
   Services and controllers import them and declare none.

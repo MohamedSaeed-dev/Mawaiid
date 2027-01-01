@@ -2,8 +2,8 @@ import {
   assertStartsInFuture,
   assertValidLength,
   isSameRequest,
-} from './booking-rules';
-import { InvalidBookingTimesError } from './booking.errors';
+} from '../rules/booking-rules';
+import { InvalidBookingTimesError } from '../booking.errors';
 
 const at = (time: string): Date => new Date(`2030-01-01T${time}Z`);
 

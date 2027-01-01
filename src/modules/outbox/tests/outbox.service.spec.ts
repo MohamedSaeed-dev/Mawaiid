@@ -1,5 +1,5 @@
 import type { PrismaTransaction } from '../../../core/database/types/prisma-transaction.type';
-import { OutboxService } from './outbox.service';
+import { OutboxService } from '../services/outbox.service';
 
 describe('OutboxService', () => {
   it("writes the event through the caller's transaction", async () => {

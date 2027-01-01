@@ -1,5 +1,5 @@
 import { SqlQueryError } from '@prisma/orm-family-sql/errors';
-import { databaseErrorCode, violatesConstraint } from './database-error';
+import { databaseErrorCode, violatesConstraint } from '../database-error';
 
 describe('database errors', () => {
   const overlap = new SqlQueryError('overlap', {

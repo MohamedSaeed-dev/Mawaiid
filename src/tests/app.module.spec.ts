@@ -1,12 +1,12 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { AppModule } from './app.module';
-import { PrismaService } from './core/database/services/prisma.service';
-import { Secrets } from './core/secrets/secrets';
-import { BookingsModule } from './modules/bookings/bookings.module';
-import { EventsModule } from './modules/events/events.module';
-import { OutboxModule } from './modules/outbox/outbox.module';
-import { PaymentsModule } from './modules/payments/payments.module';
-import { ResourcesModule } from './modules/resources/resources.module';
+import { AppModule } from '../app.module';
+import { PrismaService } from '../core/database/services/prisma.service';
+import { Secrets } from '../core/secrets/secrets';
+import { BookingsModule } from '../modules/bookings/bookings.module';
+import { EventsModule } from '../modules/events/events.module';
+import { OutboxModule } from '../modules/outbox/outbox.module';
+import { PaymentsModule } from '../modules/payments/payments.module';
+import { ResourcesModule } from '../modules/resources/resources.module';
 
 describe('AppModule', () => {
   let moduleRef: TestingModule;

@@ -1,4 +1,4 @@
-import { readSecrets } from './secrets';
+import { readSecrets } from '../secrets';
 
 const DATABASE_URL = 'postgresql://user:hunter2@localhost:5433/db';
 

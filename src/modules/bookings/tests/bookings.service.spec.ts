@@ -9,7 +9,7 @@ import {
   InvalidBookingTimesError,
   TimeTakenError,
 } from '../booking.errors';
-import { BookingsService } from './bookings.service';
+import { BookingsService } from '../services/bookings.service';
 
 // How the service reacts to database errors. What happens inside the
 // transaction is tested against PostgreSQL in test/integration.

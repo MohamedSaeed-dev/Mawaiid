@@ -12,7 +12,7 @@ import {
   assertStartsInFuture,
   assertValidLength,
   isSameRequest,
-} from '../booking-rules';
+} from '../rules/booking-rules';
 import {
   BookingBusyError,
   IdempotencyKeyReusedError,
