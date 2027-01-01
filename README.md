@@ -37,8 +37,7 @@ event streaming and the transactional Outbox pattern.
   - The application starts and takes bookings while Kafka is down.
   - `BOOKING_HISTORY_CONSUMER=off` stops an instance from reading events.
 - A PostgreSQL schema for resources, bookings, payments, outbox events and booking
-  history. A
-  database constraint rejects overlapping bookings of the same resource.
+  history. A database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A check at startup. The application refuses to start if the database is missing the
   overlap constraint or the constraint that keeps idempotency keys unique.

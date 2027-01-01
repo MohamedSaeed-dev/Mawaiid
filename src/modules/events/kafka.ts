@@ -17,7 +17,8 @@ export function createKafka(secrets: Secrets): KafkaJS.Kafka {
       authenticationTimeout: CONNECT_TIMEOUT_MS / 2,
       // Whoever uses the connection decides when to connect again.
       retry: { retries: 0 },
-      // Every failure is thrown. The client would also log each attempt.
+      // Failures to connect or send are thrown, and the client would also log
+      // each attempt. It hides that a running consumer has lost Kafka, too.
       logLevel: KafkaJS.logLevel.NOTHING,
     },
   });

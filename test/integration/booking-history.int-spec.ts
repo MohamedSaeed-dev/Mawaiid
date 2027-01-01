@@ -249,8 +249,21 @@ describe('Booking history', () => {
       ...createEvent(index, 'booking.created'),
       resourceId: randomUUID(),
     }));
-    consume((event) => history.record(event));
-    consume((event) => history.record(event));
+    const handled = [0, 0];
+    for (const index of [0, 1]) {
+      consume(async (event) => {
+        await history.record(event);
+        handled[index]!++;
+      });
+    }
+    // Both have partitions to read, so neither can do all the work alone.
+    await waitUntil(async () => {
+      const { groups } = await admin.describeGroups([groupId]);
+      const members = groups[0]!.members.filter(
+        ({ assignment }) => assignment?.topicPartitions.length,
+      );
+      return members.length === 2;
+    });
 
     for (const event of sent) await events.send(event);
 
@@ -258,6 +271,7 @@ describe('Booking history', () => {
     expect((await readHistory()).map(({ eventId }) => eventId)).toEqual(
       sent.map(({ eventId }) => eventId),
     );
+    expect(Math.min(...handled)).toBeGreaterThan(0);
   });
 
   it('stops at once while it waits to try again', async () => {
