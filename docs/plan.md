@@ -8,7 +8,11 @@ keep their numbers here, F1 to F8. The reasons are from that review. The notes o
 design changes come from comparing each finding with the code.
 
 Each step still starts with its own plan, which Mohamed approves before any code
-is written. The decisions listed here are made then.
+is written. The decisions listed here are made then, except two kinds that Mohamed
+already gave on 1 January 2027:
+
+- **Decided:** settled.
+- **Current direction:** the starting point for that step's plan, which confirms it.
 
 ## Schedule
 
@@ -16,6 +20,7 @@ is written. The decisions listed here are made then.
 | --- | --- | --- |
 | Before Step 3 | F1. Automatic tests on every pull request | No |
 | Before Step 3 | F2. Schema check at startup | Small: Step 1 startup |
+| Before Step 3, with F2 | Local connections only (see the deployment gate) | Small: Step 1 startup |
 | Step 3 | F8. Random delay between deadlock retries | Small: Step 2 retries |
 | Step 3 | F3. Complete the booking lifecycle | **Yes: Step 2 locking code and error answers** |
 | Step 4 | F4. Outbox publisher, safe with several instances, with retention | **Probably: Step 1 outbox table** |
@@ -23,12 +28,8 @@ is written. The decisions listed here are made then.
 | Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
 | Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
 
-Mohamed set the order of F1 to F6. The places of F7 and F8, and the step numbers
-from 4 on, are proposals.
-
-**Deployment gate:** nothing is reachable from the internet until F5 and F6 are
-done. This covers every kind of public access, including a temporary tunnel to a
-development machine. The hosting provider does not matter to this rule.
+Mohamed set the order of F1 to F6. The places of F7, F8 and the local connections
+rule, and the step numbers from 4 on, are proposals.
 
 ## Before Step 3
 
@@ -46,15 +47,21 @@ development machine. The hosting provider does not matter to this rule.
     so that it can be selected.
   - The ruleset also restricts updates to `main` to administrators, who can always
     bypass all of its rules. Every merge is such a bypass today, so a required check
-    would not stop one. This must change for the check to have an effect.
-  - It should not require an approving review. Pull requests are opened from
-    Mohamed's account, and GitHub does not let authors approve their own.
+    would not stop one.
   - No test uses Redis yet. It is included so that later steps can rely on it.
+- **Decided:**
+  - Once the workflow exists and is green and stable, the administrator bypass is
+    removed from the ruleset, so that the required checks bind everyone.
+  - No approving review is required. Pull requests are opened from Mohamed's
+    account, and GitHub does not let authors approve their own.
+  - There is no standing bypass for emergencies. Mohamed can edit the ruleset as
+    administrator.
+- **Consequence:** the update restriction must be removed together with the bypass.
+  If it stays, nobody can merge into `main`. The rules that require a pull request
+  and block deletion and force pushes stay.
 - **Decisions:**
   - Define the services in the workflow, or start the existing
     `docker-compose.yml` there so that the versions are written once.
-  - How the ruleset binds administrators: remove the update restriction, and then
-    remove the bypass or keep it for emergencies only.
   - Whether type check, lint, format check and build are required too.
 
 ### F2. Schema check at startup
@@ -105,14 +112,22 @@ development machine. The hosting provider does not matter to this rule.
     and then read the booking again, because it may have changed while they waited.
     Expiry is checked after the lock with the database clock, as in creation.
   - **Error answers.** Each status has one structure, and 409 is fixed to
-    `TIME_TAKEN` with the requested times. "The hold has expired" does not fit it.
-    The 404 structure also needs the type `booking`.
+    `TIME_TAKEN` with the requested times. The direction below gives 409 a second
+    structure. The 404 structure also needs the type `booking`.
   - **Expired holds.** Until F7 runs, and between its runs, an expired hold still
     reads `PENDING`. Availability must count its time as free.
 - **Tests that prove it:** confirmation racing a new booking for the same expired
   hold, confirmation racing cancellation, and confirmation of an expired hold.
+- **Current direction:** an expired hold is refused with 409 and its own error code,
+  `HOLD_EXPIRED`, not with another status.
+  - 409 then has one structure for each `error.code`, so clients tell them apart by
+    the code. The error schema tells structures apart by status only and must
+    change, and so must the rule in `CLAUDE.md` and `REVIEW.md` that each status has
+    its own structure.
 - **Decisions:**
-  - Several structures under 409, or another status for an expired hold.
+  - What the `details` of `HOLD_EXPIRED` contain.
+  - The answer when a booking cannot be confirmed or cancelled for another reason,
+    such as confirming a cancelled one.
   - What confirms a payment while payments are a mock, and where the amount comes
     from. Resources have no price.
   - What happens to a payment that succeeds after its hold has expired.
@@ -136,7 +151,9 @@ development machine. The hosting provider does not matter to this rule.
   - **Order of events.** `created_at` is the time the transaction started, before it
     waited for the resource lock. Events of one resource can therefore have times
     that disagree with the order in which they happened. The index for unpublished
-    events uses this column, so the publisher may need another column and index.
+    events uses this column too. The direction below replaces it with a sequence.
+  - **Resource.** The table stores the booking id, and the resource id only inside
+    the payload. Ordering and partitioning by resource probably need it as a column.
   - **Claiming.** A claim that outlives its transaction needs new columns.
   - **Retention.** Finding old published events may need an index, and archiving
     needs somewhere to put them.
@@ -146,9 +163,22 @@ development machine. The hosting provider does not matter to this rule.
   - A crash after publishing and before marking the event publishes it again, so
     consumers must tolerate repeats.
   - Retention never touches an unpublished event.
+- **Current direction:**
+  - A sequence column that always increases is added to the outbox table, and the
+    publisher orders events by it.
+  - Order is guaranteed for each resource, not across all resources.
+  - The Kafka partition key is `resourceId`.
+- **What the direction requires:**
+  - Within one resource the sequence matches the real order only while every event is
+    recorded under the resource lock. Creation does this, and Steps 3 and 5 must too.
+  - Across resources, a lower number can be committed after a higher one. The
+    publisher must look for unpublished events, and never continue from the last
+    number it saw, or it would miss events.
+  - Claiming must keep one resource's events with one instance at a time. An event
+    that fails to publish must also hold back the later events of its resource.
+  - Events recorded before the column exists need numbers in a sensible order.
 - **Decisions:**
-  - Kafka partition key: booking or resource.
-  - Which order is guaranteed, and how claiming preserves it.
+  - How an instance claims the events of a resource.
   - Hold the row locks while sending to Kafka, or claim rows for a limited time.
   - Retention period, and delete or archive.
 
@@ -172,6 +202,28 @@ development machine. The hosting provider does not matter to this rule.
 - **Decision:** how often it runs and how many holds it handles at a time.
 
 ## Deployment gate
+
+**Decided:**
+
+- **No internet exposure until F5 and F6 are done.** This covers every kind of public
+  access, including a temporary tunnel to a development machine. The hosting provider
+  does not matter to this rule.
+- **No exposure to the local network either, until F5 exists.** The API binds to
+  `127.0.0.1` only. The next section schedules this change.
+
+### Local connections only
+
+- **Work:** the application listens on `127.0.0.1` instead of every network
+  interface. This is not built yet.
+- **Reason:** there is no authentication, and today other devices on the same network
+  may reach the API.
+- **Design change, small:** the address the application listens on at startup.
+- **Proposed place:** before Step 3, in the same change as F2, because both change how
+  the application starts. Until then, the API is exposed to the local network
+  whenever it runs.
+- **Note:** a container that listens only on its own `127.0.0.1` cannot be reached
+  through a published port. The proposal is that F5 makes the address a setting,
+  with `127.0.0.1` as its default.
 
 ### Step 6, F5. Authentication and ownership
 
@@ -214,12 +266,6 @@ development machine. The hosting provider does not matter to this rule.
   - The limits and the cap.
   - Whether the rate limiter uses Redis, which would be its first use in the
     application, and what happens when Redis is down.
-
-## Open question
-
-**Should the API accept connections only from its own computer until F5 exists?**
-Today it listens on every network interface, so other devices on the same network
-may reach it. Mohamed has not decided this yet.
 
 ## Not scheduled yet
 
