@@ -14,3 +14,8 @@ export function hasLapsed(
 ): boolean {
   return status === 'PENDING' && expiresAt !== null && expiresAt <= now;
 }
+
+/** How clients see a booking: a lapsed hold is EXPIRED before it is saved so. */
+export function asShown(booking: Booking, now: Date): Booking {
+  return hasLapsed(booking, now) ? { ...booking, status: 'EXPIRED' } : booking;
+}

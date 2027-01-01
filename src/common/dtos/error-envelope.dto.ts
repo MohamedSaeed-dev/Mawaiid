@@ -1,5 +1,11 @@
 import { z } from 'zod';
+import { PAYMENT_STATUSES } from '../constants/payment-status.constants';
 import { ErrorCode } from '../enums/error-code.enum';
+
+const errorBody = <Code extends ErrorCode, Details extends z.ZodType>(
+  code: Code,
+  details: Details,
+) => z.strictObject({ code: z.literal(code), message: z.string(), details });
 
 const envelope = <
   Status extends number,
@@ -13,11 +19,7 @@ const envelope = <
   z.strictObject({
     success: z.literal(false),
     statusCode: z.literal(statusCode),
-    error: z.strictObject({
-      code: z.literal(code),
-      message: z.string(),
-      details,
-    }),
+    error: errorBody(code, details),
   });
 
 /** 400: every problem that was found. The field is null for the whole body. */
@@ -35,19 +37,49 @@ export const badRequestSchema = envelope(
 export const notFoundSchema = envelope(
   404,
   ErrorCode.NotFound,
-  z.strictObject({ type: z.enum(['resource', 'route']), id: z.string() }),
-);
-
-/** 409: the time that is taken. */
-export const conflictSchema = envelope(
-  409,
-  ErrorCode.TimeTaken,
   z.strictObject({
-    resourceId: z.string(),
-    startsAt: z.iso.datetime(),
-    endsAt: z.iso.datetime(),
+    type: z.enum(['resource', 'booking', 'route']),
+    id: z.string(),
   }),
 );
+
+/** 409: why the booking's state does not allow it. One structure per code. */
+export const conflictSchema = z.strictObject({
+  success: z.literal(false),
+  statusCode: z.literal(409),
+  error: z.discriminatedUnion('code', [
+    errorBody(
+      ErrorCode.TimeTaken,
+      z.strictObject({
+        resourceId: z.string(),
+        startsAt: z.iso.datetime(),
+        endsAt: z.iso.datetime(),
+      }),
+    ),
+    errorBody(
+      ErrorCode.HoldExpired,
+      z.strictObject({ bookingId: z.string(), expiresAt: z.iso.datetime() }),
+    ),
+    errorBody(
+      ErrorCode.BookingCancelled,
+      z.strictObject({ bookingId: z.string() }),
+    ),
+    errorBody(
+      ErrorCode.BookingStarted,
+      z.strictObject({ bookingId: z.string(), startsAt: z.iso.datetime() }),
+    ),
+    errorBody(
+      ErrorCode.PaymentNotCompleted,
+      z.strictObject({
+        bookingId: z.string(),
+        // Null when no payment was started.
+        paymentStatus: z.enum(PAYMENT_STATUSES).nullable(),
+      }),
+    ),
+  ]),
+});
+
+export type ConflictDto = z.output<typeof conflictSchema>;
 
 /** 422: the key that belongs to another request. */
 export const unprocessableSchema = envelope(

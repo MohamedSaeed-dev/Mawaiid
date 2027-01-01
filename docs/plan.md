@@ -1,7 +1,7 @@
 # Plan after Step 2
 
-**Built so far:** the workflow of F1, F2, the local connections rule, and F8. This
-file schedules the work that comes after Step 2 (booking creation). `README.md`
+**Built so far:** the workflow of F1, F2, the local connections rule, and Step 3 (F8
+and F3). This file schedules the work that comes after Step 2 (booking creation). `README.md`
 describes what exists.
 
 Mohamed's review of Steps 1 and 2 on 1 January 2027 produced eight findings. They
@@ -23,7 +23,7 @@ already gave on 1 January 2027:
 | Before Step 3 | F2. Schema check at startup (built) | Small: Step 1 startup |
 | Before Step 3, with F2 | Local connections only (built, see the deployment gate) | Small: Step 1 startup |
 | Step 3 | F8. Random delay between deadlock retries (built) | Small: Step 2 retries |
-| Step 3 | F3. Complete the booking lifecycle | **Yes: Step 2 locking code and error answers** |
+| Step 3 | F3. Complete the booking lifecycle (built) | **Yes: Step 2 locking code and error answers** |
 | Step 4 | F4. Outbox publisher, safe with several instances, with retention | **Probably: Step 1 outbox table** |
 | Step 5 | F7. Background job: mark expired holds | No: completes the approved option C |
 | Step 5, required before Step 8 | Background job: payment reconciliation | No: uses the Step 3 lifecycle |
@@ -106,74 +106,42 @@ Step 8 are not findings. Mohamed asked for both on the same day.
 
 ### F3. Confirmation, cancellation and reading
 
-- **Built so far:** the schema. Each resource has a fixed price for one booking, and
-  the payment table has the gateway's name, its payment id and the statuses
-  `PENDING`, `RESERVED`, `COLLECTED`, `RELEASED`, `REFUNDED` and `FAILED`. The gateway
-  interface, the mock and the tests that every gateway must pass are also built, and so
-  is the logic for paying, confirming and cancelling. The endpoints and the error
-  answers are next.
-- **Work:**
-  - Endpoints to confirm a payment and to cancel a booking. Both take the same
-    resource row lock (`FOR NO KEY UPDATE`) as creation.
-  - Confirmation refuses a hold that has expired.
-  - Endpoints to get one booking and to list the availability of a resource.
-  - The interface between bookings and payment gateways, with the mock as its first
-    implementation.
-- **Reason:** the lock rule was designed in Step 2, but it is not implemented or
+- **Built:** endpoints to pay for, confirm, cancel and read a booking, and to list when
+  a resource is busy. `README.md` describes them.
+- **Reason:** the lock rule was designed in Step 2, but it was not implemented or
   tested for anything except creation.
-- **Design change:**
-  - **Locking code.** The lock is a private method that takes a resource id, but
-    these requests start from a booking id. They must find the resource, lock it,
-    and then read the booking again, because it may have changed while they waited.
-    Expiry is checked after the lock with the database clock, as in creation.
-  - **Error answers.** Each status has one structure, and 409 is fixed to
-    `TIME_TAKEN` with the requested times. The direction below gives 409 a second
-    structure. The 404 structure also needs the type `booking`.
-  - **Expired holds.** Until F7 runs, and between its runs, an expired hold still
-    reads `PENDING`. Availability must count its time as free.
-- **Decided:** the payments module works with any payment gateway, and adding one does
-  not change the booking logic.
-- **Proposal for the interface:**
-  - Booking logic uses only the interface. It never names a gateway or sees a
-    gateway's own statuses, errors or data.
+- **Design change:** the lock moved out of booking creation, and 409 has one structure
+  for each `error.code` instead of one for the status.
+- **Decided** on 1 January 2027:
+  1. The amount is reserved first and collected after the booking is confirmed. A
+     customer who pays too late is never charged.
+  2. If collecting fails for a moment, the booking stays and a repeated confirmation
+     tries again. If the gateway refuses for good, the booking is cancelled.
+  3. Paying takes two requests, start a payment and confirm. The server asks the
+     gateway whether the money is there.
+  4. The price is fixed for each booking and saved on the resource.
+  5. Holds can be cancelled, and confirmed bookings until they start, with a full
+     refund.
+  6. Refused requests answer 409 with one code for each reason.
+  7. A hold that has lapsed is shown as `EXPIRED` everywhere, even before its row
+     changes.
+  8. Availability returns only busy periods, in a window of at most 31 days.
+  9. A payment keeps its gateway's name and its id there.
+  10. A hold ends when its booking starts.
+- **Rules for payment gateways:**
+  - The payments module works with any gateway, and adding one does not change the
+    booking logic. Booking logic never names a gateway or sees its own statuses,
+    errors or data.
   - Each gateway is one implementation inside the payments module, chosen by a
-    setting.
-  - It covers what bookings need: start a payment, read its state, collect the money
-    and give it back. Not every gateway can reserve an amount first and collect it
-    later, so an implementation must say whether it can.
+    setting. One shared set of tests runs against every implementation.
   - A gateway is never called while the resource lock is held. A slow gateway would
     block every booking of that resource.
   - **Timeout (rule in the interface).** Every implementation limits each gateway call
     with a configurable timeout. A call that exceeds it throws
     `PaymentGatewayUnavailableError` and never hangs, because a hanging call would hold
     the client's request open. The mock answers at once, so it needs no timeout.
-  - One shared set of tests runs against every implementation, starting with the
-    mock.
-- **Tests that prove it:** confirmation racing a new booking for the same expired
-  hold, confirmation racing cancellation, and confirmation of an expired hold.
-- **Current direction:** an expired hold is refused with 409 and its own error code,
-  `HOLD_EXPIRED`, not with another status.
-  - 409 then has one structure for each `error.code`, so clients tell them apart by
-    the code. The error schema tells structures apart by status only and must
-    change, and so must the rule in `CLAUDE.md` and `REVIEW.md` that each status has
-    its own structure.
-- **Decisions:**
-  - What the `details` of `HOLD_EXPIRED` contain.
-  - The answer when a booking cannot be confirmed or cancelled for another reason,
-    such as confirming a cancelled one.
-  - What confirms a payment while payments are a mock. The amount comes from the
-    resource's price.
-  - What happens when a customer pays after the hold has expired. This shapes the
-    interface, so it is decided in this step and not in Step 8:
-    - **Reserve first (recommended):** reserve the amount, confirm the booking, then
-      collect. If the hold has expired, release the amount, so the customer is never
-      charged. Collecting can still fail after the booking is confirmed, and that
-      case needs a rule. Not every gateway supports this.
-    - **Charge, then refund:** works with more gateways, but the customer is charged
-      and waits for the money to come back.
-  - Which statuses can be cancelled, and what a repeated confirmation or
-    cancellation answers.
-  - Whether reading one booking shows an expired hold as `PENDING` or `EXPIRED`.
+- **Known limit until Step 5:** if a gateway call fails and the client never repeats
+  its request, the money stays uncollected or is not returned.
 - **Until F5:** anyone who can reach the API and knows a booking id can read,
   confirm or cancel that booking.
 
@@ -231,7 +199,8 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
 - **Work:** a job that sets expired holds to `EXPIRED`, even when nobody competes
   for their time.
 - **Reason:** creation releases only the expired holds that overlap a new booking.
-  Any other expired hold reads `PENDING` forever.
+  Any other expired hold stays `PENDING` in the database forever and never records a
+  `booking.expired` event. The API already shows it as `EXPIRED`.
 - **Design change:** none. This is the second half of option C, which was approved
   in Step 2.
 - **Why here:** it needs the same coordination between instances as the publisher,

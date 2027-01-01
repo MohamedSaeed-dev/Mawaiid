@@ -96,4 +96,8 @@ parameter without a schema is not validated.
 
 Every answer is in one envelope. `SuccessEnvelopeInterceptor` wraps what a
 controller returns, and `ErrorEnvelopeFilter` wraps errors. A new error status
-needs its own structure in `src/common/dtos/error-envelope.dto.ts`.
+needs its own structure in `src/common/dtos/error-envelope.dto.ts`, and so does a new
+`error.code` of 409.
+
+Show a booking through `asShown`, so that a hold that has lapsed reads `EXPIRED` even
+while its row still says `PENDING`.

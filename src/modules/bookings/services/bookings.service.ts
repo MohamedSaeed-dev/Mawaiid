@@ -8,7 +8,7 @@ import {
   assertValidLength,
   isSameRequest,
 } from '../rules/booking-rules';
-import { holdEnd } from '../rules/hold-rules';
+import { asShown, holdEnd } from '../rules/hold-rules';
 import {
   IdempotencyKeyReusedError,
   TimeTakenError,
@@ -56,6 +56,7 @@ export class BookingsService {
     tx: PrismaTransaction,
     request: BookingRequest,
   ): Promise<BookingResult> {
+    const now = await databaseTime(tx);
     // Before the overlap check, or a retry would conflict with its own booking.
     const original = await tx.orm.public.Booking.where({
       idempotencyKey: request.idempotencyKey,
@@ -64,10 +65,9 @@ export class BookingsService {
       if (!isSameRequest(original, request)) {
         throw new IdempotencyKeyReusedError(request.idempotencyKey);
       }
-      return { booking: original, created: false };
+      return { booking: asShown(original, now), created: false };
     }
 
-    const now = await databaseTime(tx);
     assertStartsInFuture(request.startsAt, now);
     await this.releaseExpiredHolds(tx, request, now);
 

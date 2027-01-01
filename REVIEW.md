@@ -32,7 +32,8 @@ Check every change against these rules before it is merged.
 - Core logic has unit tests. Rules that the database enforces have integration
   tests.
 - Every API answer is in the shared envelope. Each status code has its own
-  structure, defined in `src/common/dtos/error-envelope.dto.ts` for errors.
+  structure, and 409 has one for each `error.code`. Errors are defined in
+  `src/common/dtos/error-envelope.dto.ts`.
 - There are no placeholder TODOs and no code for a later step.
 - Secrets are read only through `src/core/secrets/`, and are never logged or
   committed.

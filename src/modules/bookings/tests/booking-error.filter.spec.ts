@@ -2,13 +2,20 @@ import type { ArgumentsHost, HttpServer } from '@nestjs/common';
 import { errorEnvelopeSchema } from '../../../common/dtos/error-envelope.dto';
 import {
   BookingBusyError,
+  BookingCancelledError,
+  BookingNotFoundError,
+  BookingStartedError,
+  HoldExpiredError,
   IdempotencyKeyReusedError,
   InvalidBookingTimesError,
+  PaymentNotCompletedError,
+  PaymentUnavailableError,
   ResourceNotFoundError,
   TimeTakenError,
   type BookingError,
 } from '../errors/booking.errors';
 import { BookingErrorFilter } from '../filters/booking-error.filter';
+import type { Booking } from '../types/booking.type';
 
 describe('BookingErrorFilter', () => {
   const reply = jest.fn();
@@ -28,6 +35,12 @@ describe('BookingErrorFilter', () => {
     startsAt: new Date('2030-01-01T10:00:00Z'),
     endsAt: new Date('2030-01-01T11:00:00Z'),
   };
+  const bookingId = '0197a000-0000-7000-8000-00000000000c';
+  const booking = {
+    id: bookingId,
+    startsAt: request.startsAt,
+    expiresAt: new Date('2030-01-01T09:00:00Z'),
+  } as Booking;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -57,6 +70,42 @@ describe('BookingErrorFilter', () => {
       },
     ],
     [
+      404,
+      'NOT_FOUND',
+      new BookingNotFoundError(bookingId),
+      { type: 'booking', id: bookingId },
+    ],
+    [
+      409,
+      'HOLD_EXPIRED',
+      new HoldExpiredError(booking),
+      { bookingId, expiresAt: '2030-01-01T09:00:00.000Z' },
+    ],
+    [
+      409,
+      'BOOKING_CANCELLED',
+      new BookingCancelledError(bookingId),
+      { bookingId },
+    ],
+    [
+      409,
+      'BOOKING_STARTED',
+      new BookingStartedError(booking),
+      { bookingId, startsAt: '2030-01-01T10:00:00.000Z' },
+    ],
+    [
+      409,
+      'PAYMENT_NOT_COMPLETED',
+      new PaymentNotCompletedError(bookingId, 'FAILED'),
+      { bookingId, paymentStatus: 'FAILED' },
+    ],
+    [
+      409,
+      'PAYMENT_NOT_COMPLETED',
+      new PaymentNotCompletedError(bookingId, null),
+      { bookingId, paymentStatus: null },
+    ],
+    [
       422,
       'IDEMPOTENCY_KEY_REUSED',
       new IdempotencyKeyReusedError(request.idempotencyKey),
@@ -66,6 +115,12 @@ describe('BookingErrorFilter', () => {
       503,
       'BUSY',
       new BookingBusyError(new Error('internal detail')),
+      { retryAfterSeconds: 3 },
+    ],
+    [
+      503,
+      'BUSY',
+      new PaymentUnavailableError(new Error('internal detail')),
       { retryAfterSeconds: 3 },
     ],
   ])('answers %i with %s', (statusCode, code, error, details) => {
