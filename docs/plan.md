@@ -1,8 +1,8 @@
 # Plan after Step 2
 
-**Built so far:** the workflow of F1, F2, and the local connections rule. This file
-schedules the work that comes after Step 2 (booking creation). `README.md` describes
-what exists.
+**Built so far:** the workflow of F1, F2, the local connections rule, and F8. This
+file schedules the work that comes after Step 2 (booking creation). `README.md`
+describes what exists.
 
 Mohamed's review of Steps 1 and 2 on 1 January 2027 produced eight findings. They
 keep their numbers here, F1 to F8. The reasons are from that review. The notes on
@@ -22,7 +22,7 @@ already gave on 1 January 2027:
 | Before Step 3 | F1. Automatic tests on every pull request (workflow built, ruleset not changed yet) | No |
 | Before Step 3 | F2. Schema check at startup (built) | Small: Step 1 startup |
 | Before Step 3, with F2 | Local connections only (built, see the deployment gate) | Small: Step 1 startup |
-| Step 3 | F8. Random delay between deadlock retries | Small: Step 2 retries |
+| Step 3 | F8. Random delay between deadlock retries (built) | Small: Step 2 retries |
 | Step 3 | F3. Complete the booking lifecycle | **Yes: Step 2 locking code and error answers** |
 | Step 4 | F4. Outbox publisher, safe with several instances, with retention | **Probably: Step 1 outbox table** |
 | Step 5 | F7. Background expiry job | No: completes the approved option C |
@@ -91,14 +91,15 @@ findings. Mohamed asked for it on the same day.
 
 ### F8. Random delay between deadlock retries
 
-- **Work:** wait for a small random time before retrying a booking that
-  deadlocked.
+- **Built:** a transaction that deadlocked waits a random 10 to 100 ms before it is
+  tried again. The resource lock and the retries are in `ResourceTransactionService`,
+  which everything that changes a booking must use.
 - **Reason:** two transactions that deadlocked can otherwise retry in lockstep and
   collide again.
-- **Design change, small:** Step 2 retries at once, at most twice. The limit and the
-  API stay the same.
+- **Design change, small:** Step 2 retried at once, at most twice. The limit and the
+  API stayed the same.
 - **Why here:** confirmation and cancellation can reuse the same retry code, so it
-  is fixed first.
+  was fixed first.
 - **Note:** the wait comes after the failed transaction has ended, so it never holds
   a lock.
 
