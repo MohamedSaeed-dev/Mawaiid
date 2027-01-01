@@ -256,6 +256,33 @@ describe('Outbox publisher', () => {
     expect((await arrivals()).map(({ eventId }) => eventId)).toEqual(ids);
   });
 
+  it('fills the history of a booking that was made and cancelled', async () => {
+    const app = await startApplication(createSecrets(undefined, true));
+    const resourceId = await createResource();
+    const created = await app.inject({
+      method: 'POST',
+      url: '/bookings',
+      payload: {
+        resourceId,
+        startsAt: '2030-01-01T10:00:00Z',
+        endsAt: '2030-01-01T11:00:00Z',
+      },
+      headers: { 'idempotency-key': randomUUID() },
+    });
+    const url = `/bookings/${created.json().data.id}`;
+    await app.inject({ method: 'POST', url: `${url}/cancel` });
+
+    const readEvents = async (): Promise<unknown[]> =>
+      (await app.inject({ method: 'GET', url: `${url}/history` })).json().data
+        .events;
+    while ((await readEvents()).length < 2) await wait(100);
+
+    expect(await readEvents()).toEqual([
+      { type: 'booking.created', recordedAt: expect.any(String) },
+      { type: 'booking.cancelled', recordedAt: expect.any(String) },
+    ]);
+  });
+
   const openProxy = async (port: number): Promise<Server> => {
     const [host, kafkaPort] = testKafkaBrokers()[0]!.split(':');
     const proxy = createServer((socket) => {

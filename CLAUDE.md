@@ -25,7 +25,7 @@ architect and reviewer. Claude writes the code.
 | Folder | Contents |
 | --- | --- |
 | `src/core/` | Application infrastructure: auth, database and migrations, cache, logger, locale, secrets |
-| `src/modules/` | Business modules: resources, bookings, payments, outbox, events |
+| `src/modules/` | Business modules: resources, bookings, payments, outbox, events, scheduled-jobs |
 | `src/common/` | Components shared by several modules |
 | `test/integration/` | Tests that need the Docker services |
 
@@ -90,7 +90,18 @@ Things to know:
 - Kafka can deliver an event more than once, and a repeat can come after newer events.
   A consumer recognises it by its event id.
 - Sort events by `sequence`, never by time or by order of arrival.
+- Count an event as sent only when Kafka says where it stored it. On a new topic, the
+  client can report success for an event that was never stored.
 - The history can be behind the booking. Never use it to decide what a booking allows.
+
+## Recurring work
+
+- Use a scheduled job, never `setInterval` or a loop with `setTimeout`. Every schedule is
+  in the `scheduled-jobs` module. Its jobs only call the module that does the work.
+- A short wait before a retry, as after a deadlock, is not recurring work.
+- Give each job `waitForCompletion: true`, so that its runs never overlap in one instance.
+- Every instance of the application runs every job, so the work itself must be safe with
+  several instances.
 
 ## HTTP
 

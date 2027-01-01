@@ -34,6 +34,12 @@ Check every change against these rules before it is merged.
   shows it.
 - Nothing waits for Kafka while a resource is locked.
 
+## Recurring work
+
+- It runs as a scheduled job in `src/modules/scheduled-jobs/`, not with `setInterval` or
+  `setTimeout`. A short wait before a retry is not recurring work.
+- It is safe when several instances run it at the same time.
+
 ## Code
 
 - TypeScript strict mode stays on, with no `any`.
