@@ -1,0 +1,35 @@
+# Review rules
+
+Check every change against these rules before it is merged.
+
+## Structure
+
+- Infrastructure is in `src/core/`, business modules are in `src/modules/` and
+  shared components are in `src/common/`.
+- Prisma has its own module that contains everything about it: service, schema,
+  generated contract and migrations. Nothing else creates a Prisma client or a
+  database connection.
+- Each Prisma model is in its own file in `src/core/database/schema/`, and the
+  file starts with `// use prisma-8`.
+
+## Database
+
+- Every schema change comes with a migration.
+- An applied migration is never edited. Add a new one.
+- `booking_no_overlap` still exists, and its integration tests pass.
+- A hand-written SQL step in a migration has a check before and after it.
+
+## Code
+
+- TypeScript strict mode stays on, with no `any`.
+- Core logic has unit tests. Rules that the database enforces have integration
+  tests.
+- There are no placeholder TODOs and no code for a later step.
+- Secrets are read only through `src/core/secrets/`, and are never logged or
+  committed.
+
+## Decisions and documents
+
+- A choice with real trade-offs was put to Mohamed, not made silently.
+- `README.md` describes only what exists.
+- `docs/showcase.html` is not in the commit.

@@ -5,25 +5,35 @@ event streaming and the transactional Outbox pattern.
 
 ## What exists today
 
-- A NestJS project with five empty modules: bookings, resources, payments,
-  outbox and events. There are no endpoints and no business logic.
+- A NestJS application that connects to PostgreSQL when it starts. Its five
+  modules (bookings, resources, payments, outbox and events) are empty. There are
+  no endpoints and no business logic.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.
 
-The application does not connect to PostgreSQL, Redis or Kafka yet. Payments are
-a database table only, with no payment gateway.
+The application does not connect to Redis or Kafka yet. Payments are a database
+table only, with no payment gateway.
 
 ## Tech stack
 
 | Part | Technology |
 | --- | --- |
-| API | NestJS 12, TypeScript (strict mode) |
+| API | NestJS 12 on its Node adapter (`node:http`, no Express), TypeScript (strict mode) |
 | Database | PostgreSQL 18, Prisma 8 |
 | Cache | Redis 8 (runs in Docker, not used yet) |
 | Events | Kafka 3.9 in KRaft mode, kafkajs (used only by a test so far) |
 | Tests | Jest |
+
+## Project structure
+
+| Folder | Contents |
+| --- | --- |
+| `src/core/database` | Everything about Prisma: module, service, one schema file per model, migrations |
+| `src/core/secrets` | Reads and checks the environment settings |
+| `src/modules` | The business modules |
+| `test/integration` | Tests that need the Docker services |
 
 ## Run it locally
 
@@ -34,6 +44,7 @@ cp .env.example .env
 npm install
 docker compose up -d --wait
 npm run db:migrate
+npm run start:dev
 ```
 
 PostgreSQL listens on port 5433, and Kafka UI is at <http://localhost:8080>. You
@@ -43,9 +54,9 @@ also change `DATABASE_URL` or `KAFKA_BROKERS`.
 | Command | What it does |
 | --- | --- |
 | `npm test` | Unit tests |
-| `npm run test:integration` | Tests against PostgreSQL and Kafka. Needs the Docker services. It recreates a separate `mawaiid_test` database each time |
+| `npm run test:integration` | Tests against PostgreSQL and Kafka, and of the running application. Needs the Docker services. It recreates a separate `mawaiid_test` database each time |
 | `npm run typecheck`, `npm run lint`, `npm run build` | Static checks and build |
-| `npm run db:emit` | Compiles `src/prisma/contract.prisma` after a schema change |
+| `npm run db:emit` | Compiles the files in `src/core/database/schema` after a schema change |
 | `npm run db:plan -- --name <name>` | Writes a migration for a schema change |
 | `npm run db:migrate` | Applies migrations |
 

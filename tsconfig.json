@@ -22,5 +22,6 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true
   },
-  "include": ["src", "test", "prisma.config.ts"]
+  "include": ["src", "test", "prisma.config.ts"],
+  "exclude": ["src/core/database/migrations"]
 }

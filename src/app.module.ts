@@ -1,12 +1,16 @@
 import { Module } from '@nestjs/common';
-import { BookingsModule } from './bookings/bookings.module';
-import { EventsModule } from './events/events.module';
-import { OutboxModule } from './outbox/outbox.module';
-import { PaymentsModule } from './payments/payments.module';
-import { ResourcesModule } from './resources/resources.module';
+import { PrismaModule } from './core/database/prisma.module';
+import { SecretsModule } from './core/secrets/secrets.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
+import { EventsModule } from './modules/events/events.module';
+import { OutboxModule } from './modules/outbox/outbox.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { ResourcesModule } from './modules/resources/resources.module';
 
 @Module({
   imports: [
+    SecretsModule,
+    PrismaModule,
     ResourcesModule,
     BookingsModule,
     PaymentsModule,

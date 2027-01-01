@@ -7,5 +7,9 @@
   "env": {
     "node": true,
     "jest": true
-  }
+  },
+  "ignorePatterns": [
+    "src/core/database/migrations/**",
+    "src/core/database/generated/**"
+  ]
 }
