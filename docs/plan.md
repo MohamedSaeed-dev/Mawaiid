@@ -1,7 +1,7 @@
 # Plan after Step 2
 
-**Nothing in this file is built.** It schedules the work that comes after Step 2
-(booking creation). `README.md` describes what exists.
+**Only the workflow of F1 is built.** This file schedules the work that comes after
+Step 2 (booking creation). `README.md` describes what exists.
 
 Mohamed's review of Steps 1 and 2 on 1 January 2027 produced eight findings. They
 keep their numbers here, F1 to F8. The reasons are from that review. The notes on
@@ -18,7 +18,7 @@ already gave on 1 January 2027:
 
 | When | Findings | Changes an existing design? |
 | --- | --- | --- |
-| Before Step 3 | F1. Automatic tests on every pull request | No |
+| Before Step 3 | F1. Automatic tests on every pull request (workflow built, ruleset not changed yet) | No |
 | Before Step 3 | F2. Schema check at startup | Small: Step 1 startup |
 | Before Step 3, with F2 | Local connections only (see the deployment gate) | Small: Step 1 startup |
 | Step 3 | F8. Random delay between deadlock retries | Small: Step 2 retries |
@@ -37,23 +37,27 @@ findings. Mohamed asked for it on the same day.
 
 ### F1. Automatic tests on every pull request
 
-- **Work:** a GitHub Actions workflow that runs the unit and integration tests on
-  every pull request, with PostgreSQL, Redis and Kafka as services. The existing
-  "protect main" ruleset on GitHub then requires green checks before merging.
-- **Reason:** nothing runs the tests automatically today, and every guarantee in
-  this project rests on them.
+- **Built:** `.github/workflows/ci.yml` runs on every pull request. Its `checks` job
+  runs the type check, lint, format check, build and unit tests. Its `integration`
+  job starts PostgreSQL, Redis and Kafka and runs the integration tests.
+- **Still to do:** make the existing "protect main" ruleset on GitHub require both
+  jobs. Until then, a failed check does not stop a merge.
+- **Reason:** every guarantee in this project rests on the tests.
 - **Design change:** none.
 - **Notes:**
   - The ruleset already requires a pull request for `main`, but no checks. It is a
-    GitHub setting, not a file. The check is added after the workflow has run once,
-    so that it can be selected.
+    GitHub setting, not a file.
   - The ruleset also restricts updates to `main` to administrators, who can always
     bypass all of its rules. Every merge is such a bypass today, so a required check
     would not stop one.
   - No test uses Redis yet. It is included so that later steps can rely on it.
 - **Decided:**
-  - Once the workflow exists and is green and stable, the administrator bypass is
-    removed from the ruleset, so that the required checks bind everyone.
+  - The workflow starts the services from `docker-compose.yml`, so their versions
+    and settings are written once. It leaves out Kafka UI.
+  - Both jobs are required, so the type check, lint, format check and build block a
+    merge as well as the tests.
+  - Once the workflow is green and stable, the administrator bypass is removed from
+    the ruleset, so that the required checks bind everyone.
   - No approving review is required. Pull requests are opened from Mohamed's
     account, and GitHub does not let authors approve their own.
   - There is no standing bypass for emergencies. Mohamed can edit the ruleset as
@@ -61,10 +65,7 @@ findings. Mohamed asked for it on the same day.
 - **Consequence:** the update restriction must be removed together with the bypass.
   If it stays, nobody can merge into `main`. The rules that require a pull request
   and block deletion and force pushes stay.
-- **Decisions:**
-  - Define the services in the workflow, or start the existing
-    `docker-compose.yml` there so that the versions are written once.
-  - Whether type check, lint, format check and build are required too.
+- **Decision:** whether a branch must be up to date with `main` before it is merged.
 
 ### F2. Schema check at startup
 

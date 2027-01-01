@@ -18,6 +18,8 @@ event streaming and the transactional Outbox pattern.
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.
+- A GitHub Actions workflow that runs the static checks, the build and all tests on
+  every pull request.
 
 The application does not connect to Redis or Kafka yet, so recorded events are not
 published. Payments are a database
