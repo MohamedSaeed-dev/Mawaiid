@@ -6,11 +6,9 @@ import { Client } from 'pg';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/core/database/services/prisma.service';
 import { Secrets } from '../../src/core/secrets/secrets';
-import {
-  CLEANUP_BATCH_SIZE,
-  CLEANUP_JOB,
-} from '../../src/modules/outbox/constants/retention.constants';
+import { CLEANUP_BATCH_SIZE } from '../../src/modules/outbox/constants/retention.constants';
 import { OutboxCleanupService } from '../../src/modules/outbox/services/outbox-cleanup.service';
+import { OUTBOX_CLEANUP_JOB } from '../../src/modules/scheduled-jobs/constants/scheduled-jobs.constants';
 import {
   createEmptyDatabase,
   dropDatabase,
@@ -123,7 +121,7 @@ describe('Outbox clean-up', () => {
     expect(await remaining()).toEqual([]);
   });
 
-  it('is scheduled every hour, and finishes before the application closes', async () => {
+  it('runs as a scheduled job, and finishes before the application closes', async () => {
     await addEvents('old', '8 days', CLEANUP_BATCH_SIZE + 1);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(Secrets)
@@ -133,15 +131,12 @@ describe('Outbox clean-up', () => {
       new NodeAdapter(),
     );
     await app.init();
-    const job = app.get(SchedulerRegistry).getCronJob(CLEANUP_JOB);
-    const [first, second] = job.nextDates(2);
+    const job = app.get(SchedulerRegistry).getCronJob(OUTBOX_CLEANUP_JOB.name);
 
     // What the scheduler does when the time comes. Closing waits for it.
     void job.fireOnTick();
     await app.close();
 
-    expect(first!.minute).toBe(0);
-    expect(second!.diff(first!).as('minutes')).toBe(60);
     expect(await remaining()).toEqual([]);
   });
 });

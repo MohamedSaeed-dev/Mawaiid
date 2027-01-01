@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../../core/database/services/prisma.service';
 import {
   CLEANUP_BATCH_SIZE,
-  CLEANUP_JOB,
   PUBLISHED_EVENT_RETENTION_DAYS,
 } from '../constants/retention.constants';
 
@@ -17,16 +15,7 @@ export class OutboxCleanupService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Every instance runs this at the start of each hour, and they share the work.
-   * With waitForCompletion, runs of one instance never overlap, and a shutdown
-   * waits for the current one before the database connection closes. The
-   * scheduler logs a failure, and the next run tries again.
-   */
-  @Cron(CronExpression.EVERY_HOUR, {
-    name: CLEANUP_JOB,
-    waitForCompletion: true,
-  })
+  /** Several instances can run this at the same time, and they share the work. */
   async deleteOldEvents(): Promise<void> {
     let total = 0;
     let deleted: number;

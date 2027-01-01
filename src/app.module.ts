@@ -1,6 +1,5 @@
 import { Module, StandardSchemaSerializerInterceptor } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
-import { ScheduleModule } from '@nestjs/schedule';
 import { ErrorEnvelopeFilter } from './common/filters/error-envelope.filter';
 import { SuccessEnvelopeInterceptor } from './common/interceptors/success-envelope.interceptor';
 import { SchemaValidationPipe } from './common/pipes/schema-validation.pipe';
@@ -11,17 +10,18 @@ import { EventsModule } from './modules/events/events.module';
 import { OutboxModule } from './modules/outbox/outbox.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ResourcesModule } from './modules/resources/resources.module';
+import { ScheduledJobsModule } from './modules/scheduled-jobs/scheduled-jobs.module';
 
 @Module({
   imports: [
     SecretsModule,
     PrismaModule,
-    ScheduleModule.forRoot(),
     ResourcesModule,
     BookingsModule,
     PaymentsModule,
     OutboxModule,
     EventsModule,
+    ScheduledJobsModule,
   ],
   // Requests and responses are checked against the Zod schemas of their DTOs,
   // and every answer is put into the envelope.

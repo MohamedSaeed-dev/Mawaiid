@@ -26,9 +26,10 @@ event streaming and the transactional Outbox pattern.
     messages kept for 7 days.
   - Events of one resource go to the same partition, so Kafka keeps their order.
   - Kafka has 10 seconds to confirm an event.
-- A scheduled job that cleans up the outbox at the start of every hour. It deletes events
-  7 days after they were published, and never an unpublished event. Nothing publishes
-  events yet, so it has nothing to delete today.
+- A scheduled-jobs module that decides when recurring work runs. It has one job, which
+  cleans up the outbox at the start of every hour. The job deletes events 7 days after
+  they were published, and never an unpublished event. Nothing publishes events yet, so it
+  has nothing to delete today.
 - A PostgreSQL schema for resources, bookings, payments and outbox events. A
   database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.

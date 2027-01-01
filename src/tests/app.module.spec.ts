@@ -7,6 +7,7 @@ import { EventsModule } from '../modules/events/events.module';
 import { OutboxModule } from '../modules/outbox/outbox.module';
 import { PaymentsModule } from '../modules/payments/payments.module';
 import { ResourcesModule } from '../modules/resources/resources.module';
+import { ScheduledJobsModule } from '../modules/scheduled-jobs/scheduled-jobs.module';
 
 describe('AppModule', () => {
   let moduleRef: TestingModule;
@@ -35,6 +36,7 @@ describe('AppModule', () => {
     PaymentsModule,
     OutboxModule,
     EventsModule,
+    ScheduledJobsModule,
     PrismaService,
   ])('wires %p', (module) => {
     expect(moduleRef.get(module)).toBeInstanceOf(module);

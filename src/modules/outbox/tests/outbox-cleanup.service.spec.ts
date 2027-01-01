@@ -3,8 +3,8 @@ import type { PrismaService } from '../../../core/database/services/prisma.servi
 import { CLEANUP_BATCH_SIZE } from '../constants/retention.constants';
 import { OutboxCleanupService } from '../services/outbox-cleanup.service';
 
-// How many batches it deletes. The schedule, and which events the statement
-// deletes, are tested with the application and PostgreSQL in test/integration.
+// How many batches it deletes. Which events the statement deletes is tested
+// against PostgreSQL in test/integration.
 describe('OutboxCleanupService', () => {
   const query = jest.fn();
   const sql = () => ({ returnsRow: () => ({ build: () => ({}) }) });
@@ -39,7 +39,7 @@ describe('OutboxCleanupService', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it('passes a failure on to the scheduler, which logs it', async () => {
+  it('passes a failure on to its caller', async () => {
     const error = new Error('no connection');
     query.mockRejectedValueOnce(error);
     await expect(cleanup.deleteOldEvents()).rejects.toBe(error);

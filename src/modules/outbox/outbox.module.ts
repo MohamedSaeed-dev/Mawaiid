@@ -5,6 +5,6 @@ import { OutboxService } from './services/outbox.service';
 /** Owns the outbox_event table that records events to publish. */
 @Module({
   providers: [OutboxService, OutboxCleanupService],
-  exports: [OutboxService],
+  exports: [OutboxService, OutboxCleanupService],
 })
 export class OutboxModule {}
