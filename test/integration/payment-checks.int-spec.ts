@@ -10,6 +10,7 @@ import {
   testDatabaseUrl,
 } from './database';
 import { testKafkaBrokers } from './kafka';
+import { createUser } from './users';
 
 // A database of its own, because a claim takes whichever payment is due.
 const databaseName = 'mawaiid_payment_checks_test';
@@ -24,6 +25,7 @@ describe('PaymentChecksService', () => {
     testKafkaBrokers(),
   );
   let db: Client;
+  let userId: string;
   let bookingId: string;
   let instances: { prisma: PrismaService; checks: PaymentChecksService }[];
 
@@ -37,6 +39,7 @@ describe('PaymentChecksService', () => {
     await createEmptyDatabase(databaseName);
     migrateDatabase(databaseName);
     db = await connect();
+    userId = await createUser(db);
     // Each has its own connections, like an instance of the application.
     instances = Array.from({ length: 4 }, () => {
       const prisma = new PrismaService(secrets);
@@ -59,9 +62,10 @@ describe('PaymentChecksService', () => {
          INSERT INTO resources (name, price_minor, currency)
          VALUES ('Court', 10000, 'SAR') RETURNING id
        )
-       INSERT INTO bookings (resource_id, starts_at, ends_at)
-       SELECT id, '2030-01-01T10:00Z', '2030-01-01T11:00Z' FROM resource
+       INSERT INTO bookings (user_id, resource_id, starts_at, ends_at)
+       SELECT $1, id, '2030-01-01T10:00Z', '2030-01-01T11:00Z' FROM resource
        RETURNING id`,
+      [userId],
     );
     bookingId = rows[0]!.id;
   });

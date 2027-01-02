@@ -17,7 +17,7 @@ const databaseName = 'mawaiid_startup_test';
 const NO_OVERLAP =
   'booking_no_overlap (exclusion constraint on public.bookings)';
 const IDEMPOTENCY_KEY =
-  'bookings_idempotency_key_key (unique constraint on public.bookings)';
+  'bookings_user_id_idempotency_key_key (unique constraint on public.bookings)';
 
 describe('Schema check at startup', () => {
   /** Starts the whole application, up to the point where it would listen. */
@@ -67,7 +67,7 @@ describe('Schema check at startup', () => {
 
   it.each([
     ['booking_no_overlap', NO_OVERLAP],
-    ['bookings_idempotency_key_key', IDEMPOTENCY_KEY],
+    ['bookings_user_id_idempotency_key_key', IDEMPOTENCY_KEY],
   ])('refuses a database without %s', async (name, description) => {
     migrateDatabase(databaseName);
     await dropConstraint(name);

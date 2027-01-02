@@ -37,6 +37,7 @@ describe('Outbox publisher', () => {
   const admin = kafka.admin();
   let topic: string;
   let prisma: PrismaService;
+  let userId: string;
   let closing: (() => Promise<void>)[];
 
   /** The last one turns on both the publisher and the consumer. */
@@ -70,6 +71,11 @@ describe('Outbox publisher', () => {
       'TRUNCATE public.outbox_events, public.booking_histories, public.payments, public.bookings',
     );
     prisma = createDatabaseClient();
+    const user = await prisma.client.orm.public.User.create({
+      email: `${randomUUID()}@example.com`,
+      passwordHash: '!',
+    });
+    userId = user.id;
   });
 
   afterEach(async () => {
@@ -121,6 +127,7 @@ describe('Outbox publisher', () => {
     (await prisma.client.orm.public.Resource.create(COURT)).id;
 
   const bookingAt = (resourceId: string, hour: number) => ({
+    userId,
     resourceId,
     idempotencyKey: randomUUID(),
     startsAt: new Date(Date.UTC(2030, 0, 1, hour)),
@@ -175,7 +182,7 @@ describe('Outbox publisher', () => {
             const { booking } = await bookings.create(
               bookingAt(resourceId, hour),
             );
-            if (hour % 2 === 0) await lifecycle.cancel(booking.id);
+            if (hour % 2 === 0) await lifecycle.cancel(booking.id, userId);
           }),
         );
       }),

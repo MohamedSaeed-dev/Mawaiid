@@ -39,6 +39,9 @@ import { ResourceTransactionService } from './resource-transaction.service';
  * Gateways are called before or after the transaction, never inside it. What
  * the transaction saves shows which gateway call is still owed, so repeating a
  * request finishes one that stopped halfway.
+ *
+ * What a client asks for names its user, and works only on a booking of that
+ * user. What the background jobs call names none, because they serve everyone.
  */
 @Injectable()
 export class BookingLifecycleService {
@@ -54,8 +57,11 @@ export class BookingLifecycleService {
   ) {}
 
   /** Starts a payment for a hold, or returns the one that is already open. */
-  async startPayment(bookingId: string): Promise<PaymentResult> {
-    const { resourceId } = await this.find(bookingId);
+  async startPayment(
+    bookingId: string,
+    userId: string,
+  ): Promise<PaymentResult> {
+    const { resourceId } = await this.find(bookingId, userId);
     // The customer may have been declined since, and then needs a new payment.
     const known = await this.readLatestPayment(bookingId);
 
@@ -86,8 +92,8 @@ export class BookingLifecycleService {
   }
 
   /** Confirms a hold that the customer has paid for, then collects the money. */
-  async confirm(bookingId: string): Promise<Booking> {
-    const found = await this.find(bookingId);
+  async confirm(bookingId: string, userId: string): Promise<Booking> {
+    const found = await this.find(bookingId, userId);
     const known = await this.readLatestPayment(bookingId);
     const { booking, payment } = await this.confirmIfPaid(found, known);
 
@@ -125,8 +131,8 @@ export class BookingLifecycleService {
   }
 
   /** Cancels a hold or a confirmed booking, and returns the money. */
-  async cancel(bookingId: string): Promise<Booking> {
-    const { resourceId } = await this.find(bookingId);
+  async cancel(bookingId: string, userId: string): Promise<Booking> {
+    const { resourceId } = await this.find(bookingId, userId);
 
     const { booking, payment } = await this.transactions.run(
       resourceId,
@@ -222,9 +228,14 @@ export class BookingLifecycleService {
     }
   }
 
-  private async find(id: string): Promise<Booking> {
+  /**
+   * Comes before the gateway is asked and the resource is locked, so a request
+   * for the booking of someone else never reaches either.
+   */
+  private async find(id: string, userId: string): Promise<Booking> {
     const booking = await this.prisma.client.orm.public.Booking.where({
       id,
+      userId,
     }).first();
     if (!booking) throw new BookingNotFoundError(id);
     return booking;

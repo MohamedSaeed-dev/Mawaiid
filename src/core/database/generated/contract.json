@@ -191,6 +191,13 @@
                     "precision": 3
                   }
                 }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -224,6 +231,22 @@
                   "model": "Resource",
                   "namespace": "public"
                 }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -254,6 +277,9 @@
                 },
                 "updatedAt": {
                   "column": "updated_at"
+                },
+                "userId": {
+                  "column": "user_id"
                 }
               },
               "namespaceId": "public",
@@ -954,6 +980,21 @@
               }
             },
             "relations": {
+              "bookings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Booking",
+                  "namespace": "public"
+                }
+              },
               "sessions": {
                 "cardinality": "1:N",
                 "on": {
@@ -1155,6 +1196,11 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "user_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
                 }
               },
               "foreignKeys": [
@@ -1176,6 +1222,23 @@
                     ],
                     "namespaceId": "public",
                     "tableName": "resources"
+                  }
+                },
+                {
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "bookings"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
                   }
                 }
               ],
@@ -1206,6 +1269,7 @@
               "uniques": [
                 {
                   "columns": [
+                    "user_id",
                     "idempotency_key"
                   ]
                 }
@@ -1865,7 +1929,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "de3902463ff870017b16c4a7cae15a47c9c7f47cab395c5367d495e38bf1e5ec"
+    "storageHash": "1cb6c7647f15d39cb309466deff18ca2166dfba23eb0397dcbea3f4b65dec6b7"
   },
   "execution": {
     "executionHash": "ff564c51819f0e6d678e9f8a6e3bf4d8604d64d9d9f5c6180cf1dec634721077",
