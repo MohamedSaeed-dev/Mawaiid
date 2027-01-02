@@ -45,6 +45,8 @@ describe('Listening address', () => {
     // It would take events from the real topic into the test database.
     process.env['BOOKING_HISTORY_CONSUMER'] = 'off';
     process.env['OUTBOX_PUBLISHER'] = 'off';
+    // It would expire the holds of other tests in the same database.
+    process.env['HOLD_EXPIRY'] = 'off';
     app = await bootstrap();
   });
 

@@ -14,6 +14,14 @@ event streaming and the transactional Outbox pattern.
   - Requests for the same resource take turns, so only one can get a given time.
   - A repeated request with the same idempotency key returns the original booking.
   - An expired hold is released when a new booking needs its time.
+- A job that marks the other expired holds every minute, so that each one gets its
+  `booking.expired` event. `HOLD_EXPIRY=off` turns it off.
+  - One run handles up to 500 holds, longest overdue first.
+  - Several instances can run it at the same time, and each hold still gets one event.
+  - It checks a hold again once the resource is locked, so it never expires a booking
+    that was just confirmed. A busy resource waits for the next run.
+  - It returns no money. An expired hold's money is returned when a request tries to
+    confirm or cancel it.
 - A fixed price for one booking, saved on each resource.
 - An interface that any payment gateway can implement, with a mock that moves no
   money as its only implementation.
@@ -48,8 +56,8 @@ event streaming and the transactional Outbox pattern.
   history. A database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A scheduled-jobs module that decides when recurring work runs. One job starts
-  the publisher every second. The other cleans up the outbox at the start of every hour:
-  it deletes events 7 days after they were published, and never an unpublished event.
+  the publisher every second, and one marks expired holds every minute. Another cleans up
+  the outbox at the start of every hour: it deletes events 7 days after they were published, and never an unpublished event.
 - A check at startup. The application refuses to start if the database is missing the
   overlap constraint or the constraint that keeps idempotency keys unique.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.
@@ -113,9 +121,8 @@ The other requests need no body:
 - A hold that was not paid in time is shown as `EXPIRED`.
 - The history comes from Kafka, so it can be behind the booking, and it is empty until
   the first event arrives. `GET /bookings/:id` always has the current status.
-- A hold that has lapsed already reads `EXPIRED`, but its `booking.expired` event is
-  recorded only when another booking needs its time, or when a request tries to pay for,
-  confirm or cancel it.
+- A hold that has lapsed reads `EXPIRED` at once, but its `booking.expired` event can
+  come about a minute later.
 - `from` and `to` need a UTC offset, like all times. In a URL, write the `+` of an
   offset as `%2B`, or use `Z`.
 - Availability can change a moment later. Only creating the booking decides who gets

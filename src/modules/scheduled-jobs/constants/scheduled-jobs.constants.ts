@@ -11,3 +11,9 @@ export const OUTBOX_CLEANUP_JOB = {
   name: 'outbox-cleanup',
   schedule: CronExpression.EVERY_HOUR,
 } as const;
+
+/** Expires the holds that were not paid in time. */
+export const HOLD_EXPIRY_JOB = {
+  name: 'hold-expiry',
+  schedule: CronExpression.EVERY_MINUTE,
+} as const;

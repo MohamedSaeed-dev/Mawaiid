@@ -35,6 +35,11 @@ DTOs are in `dtos/` and are defined with Zod. Its interfaces, types, enums and
 constants are in `interfaces/`, `types/`, `enums/` and `constants/`, never
 inside a service or controller. Shared ones go under `src/common/`.
 
+Module names are plural. Table names are plural and in `snake_case`, such as
+`mock_payments`. The `outbox` module and the tables `booking`, `payment`, `resource`,
+`outbox_event` and `booking_history` are older than this rule. Do not rename one as a
+side effect of other work.
+
 Create a folder when its first real code arrives. Today `core/` has `database`
 and `secrets`.
 
@@ -67,8 +72,24 @@ Things to know:
   leave that constraint out.
 - Everything that changes a booking runs through `ResourceTransactionService` in the
   bookings module. It locks the resource and retries after a deadlock.
+- Expire holds only through `HoldExpiryService.expire`, which also records the event.
 - Two simultaneous bookings can fail with a deadlock (`40P01`) as well as an
   overlap (`23P01`).
+
+## Performance
+
+- Never run a query for each row of a result (the N+1 problem). Read related rows with
+  one query, and write many rows with one statement, such as `createAll` or `updateAll`.
+- A loop may use the database or an outside service for each item only when each item
+  needs its own lock, transaction or call. Limit how many it handles, and say why in a
+  comment.
+- Filter, sort and limit in the database, not in code. Limit every query whose result
+  can grow without bound, and select only the columns you need when reading many rows.
+- A query on a table that grows needs an index that fits it. Check it with
+  `EXPLAIN ANALYZE` on many rows before asking for a review.
+- Keep a resource locked as briefly as possible, because its other bookings wait.
+- Measure before making code more complicated for speed, and give the numbers in the
+  pull request.
 
 ## Payments
 

@@ -16,6 +16,7 @@ Check every change against these rules before it is merged.
 - Interfaces, types, enums and constants are in their module's `interfaces/`,
   `types/`, `enums/` and `constants/` folders. Shared ones are in the same folders under `src/common/`.
   Services and controllers import them and declare none.
+- New modules have plural names. New tables have plural names in `snake_case`.
 - Each Prisma model is in its own file in `src/core/database/schema/`, and the
   file starts with `// use prisma-8`.
 
@@ -39,6 +40,16 @@ Check every change against these rules before it is merged.
 - It runs as a scheduled job in `src/modules/scheduled-jobs/`, not with `setInterval` or
   `setTimeout`. A short wait before a retry is not recurring work.
 - It is safe when several instances run it at the same time.
+
+## Performance
+
+- No query runs once for each row of a result (the N+1 problem). A loop that needs its
+  own lock, transaction or outside call for each item has a limit and a comment that
+  says why.
+- Every query whose result can grow without bound has a limit.
+- A new query on a table that grows has a fitting index, checked with `EXPLAIN ANALYZE`
+  on many rows.
+- A resource stays locked only for the work that needs the lock.
 
 ## Code
 

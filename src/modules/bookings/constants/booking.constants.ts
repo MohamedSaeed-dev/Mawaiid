@@ -13,6 +13,12 @@ export const LOCK_TIMEOUT_MS = 3000;
 /** How often a transaction is tried again after a database deadlock. */
 export const MAX_DEADLOCK_RETRIES = 2;
 
+/** How many lapsed holds one run of the background job expires. */
+export const MAX_EXPIRED_HOLDS = 500;
+
+/** After this long, a run starts no other resource and leaves it to the next. */
+export const EXPIRY_RUN_LIMIT_MS = 50_000;
+
 /** The shortest and longest random wait before such a retry. */
 export const MIN_RETRY_DELAY_MS = 10;
 export const MAX_RETRY_DELAY_MS = 100;

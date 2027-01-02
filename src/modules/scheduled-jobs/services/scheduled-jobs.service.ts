@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { HoldExpiryService } from '../../bookings/services/hold-expiry.service';
 import { OutboxCleanupService } from '../../outbox/services/outbox-cleanup.service';
 import { OutboxDispatcherService } from '../../outbox/services/outbox-dispatcher.service';
 import {
+  HOLD_EXPIRY_JOB,
   OUTBOX_CLEANUP_JOB,
   OUTBOX_PUBLISHING_JOB,
 } from '../constants/scheduled-jobs.constants';
@@ -22,6 +24,7 @@ export class ScheduledJobsService {
   constructor(
     private readonly outboxDispatcher: OutboxDispatcherService,
     private readonly outboxCleanup: OutboxCleanupService,
+    private readonly holdExpiry: HoldExpiryService,
   ) {}
 
   @Cron(OUTBOX_PUBLISHING_JOB.schedule, {
@@ -38,5 +41,13 @@ export class ScheduledJobsService {
   })
   async cleanUpOutbox(): Promise<void> {
     await this.outboxCleanup.deleteOldEvents();
+  }
+
+  @Cron(HOLD_EXPIRY_JOB.schedule, {
+    name: HOLD_EXPIRY_JOB.name,
+    waitForCompletion: true,
+  })
+  async expireHolds(): Promise<void> {
+    await this.holdExpiry.expireOverdueHolds();
   }
 }

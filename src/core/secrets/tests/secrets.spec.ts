@@ -15,6 +15,7 @@ describe('readSecrets', () => {
         PAYMENT_GATEWAY: 'mock',
         BOOKING_HISTORY_CONSUMER: 'off',
         OUTBOX_PUBLISHER: 'off',
+        HOLD_EXPIRY: 'off',
       }),
     ).toEqual({
       port: 4000,
@@ -24,6 +25,7 @@ describe('readSecrets', () => {
       kafkaBrokers: [KAFKA_BROKERS],
       bookingHistoryConsumer: false,
       outboxPublisher: false,
+      holdExpiry: false,
     });
   });
 
@@ -113,6 +115,19 @@ describe('readSecrets', () => {
     (OUTBOX_PUBLISHER) => {
       expect(() => readSecrets({ ...REQUIRED, OUTBOX_PUBLISHER })).toThrow(
         'OUTBOX_PUBLISHER must be on or off',
+      );
+    },
+  );
+
+  it('expires holds by default', () => {
+    expect(readSecrets(REQUIRED).holdExpiry).toBe(true);
+  });
+
+  it.each(['', 'ON', 'false'])(
+    'rejects "%s" for expiring holds',
+    (HOLD_EXPIRY) => {
+      expect(() => readSecrets({ ...REQUIRED, HOLD_EXPIRY })).toThrow(
+        'HOLD_EXPIRY must be on or off',
       );
     },
   );

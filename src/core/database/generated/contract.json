@@ -805,6 +805,15 @@
               "indexes": [
                 {
                   "columns": [
+                    "expires_at"
+                  ],
+                  "name": "booking_pending_expiry_af289aab",
+                  "prefix": "booking_pending_expiry",
+                  "unique": false,
+                  "where": "(status = 'PENDING')"
+                },
+                {
+                  "columns": [
                     "resource_id"
                   ],
                   "name": "booking_resource_id_idx_627572c9",
@@ -1254,7 +1263,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "85d24c1cb745d0ada0bef71d37a144f290128854e91b478f0a29d8cee3e1fc53"
+    "storageHash": "8dea523c7f89eb7fb780ce050b73b4aae210a9f3c20cccf0855faffe6ea4ea61"
   },
   "execution": {
     "executionHash": "2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c",

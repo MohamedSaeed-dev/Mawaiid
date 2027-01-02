@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'85d24c1cb745d0ada0bef71d37a144f290128854e91b478f0a29d8cee3e1fc53'>;
+  StorageHashBase<'8dea523c7f89eb7fb780ce050b73b4aae210a9f3c20cccf0855faffe6ea4ea61'>;
 export type ExecutionHash =
   ExecutionHashBase<'2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c'>;
 export type ProfileHash =
@@ -519,6 +519,13 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['idempotency_key'] }];
               indexes: readonly [
+                {
+                  readonly name: 'booking_pending_expiry_af289aab';
+                  readonly prefix: 'booking_pending_expiry';
+                  readonly columns: readonly ['expires_at'];
+                  readonly where: "(status = 'PENDING')";
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'booking_resource_id_idx_627572c9';
                   readonly prefix: 'booking_resource_id_idx';

@@ -9,6 +9,7 @@ import {
 } from '../errors/booking.errors';
 import { BookingEventsService } from '../services/booking-events.service';
 import { BookingsService } from '../services/bookings.service';
+import type { HoldExpiryService } from '../services/hold-expiry.service';
 import type { ResourceTransactionService } from '../services/resource-transaction.service';
 
 // How the service reacts to database errors. What happens inside the
@@ -18,6 +19,7 @@ describe('BookingsService', () => {
   const service = new BookingsService(
     { run } as unknown as ResourceTransactionService,
     new BookingEventsService(new OutboxService()),
+    {} as HoldExpiryService,
     new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock', [
       '127.0.0.1:1',
     ]),
