@@ -21,6 +21,7 @@ import { BookingEventType } from '../enums/booking-event-type.enum';
 import type { BookingRequest } from '../interfaces/booking-request.interface';
 import type { BookingResult } from '../interfaces/booking-result.interface';
 import { BookingEventsService } from './booking-events.service';
+import { HoldExpiryService } from './hold-expiry.service';
 import { ResourceTransactionService } from './resource-transaction.service';
 
 @Injectable()
@@ -28,6 +29,7 @@ export class BookingsService {
   constructor(
     private readonly transactions: ResourceTransactionService,
     private readonly events: BookingEventsService,
+    private readonly holdExpiry: HoldExpiryService,
     private readonly secrets: Secrets,
   ) {}
 
@@ -92,16 +94,19 @@ export class BookingsService {
     { resourceId, startsAt, endsAt }: BookingRequest,
     now: Date,
   ): Promise<void> {
-    const released = await tx.orm.public.Booking.where({
+    const lapsed = await tx.orm.public.Booking.where({
       resourceId,
       status: 'PENDING',
     })
       .where((booking) => booking.expiresAt.lte(now))
       .where((booking) => booking.startsAt.lt(endsAt))
       .where((booking) => booking.endsAt.gt(startsAt))
-      .updateAll({ status: 'EXPIRED' });
-    for (const booking of released) {
-      await this.events.record(tx, BookingEventType.Expired, booking);
-    }
+      .select('id')
+      .all();
+    await this.holdExpiry.expire(
+      tx,
+      lapsed.map(({ id }) => id),
+      now,
+    );
   }
 }

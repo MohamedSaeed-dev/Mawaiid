@@ -35,6 +35,11 @@ DTOs are in `dtos/` and are defined with Zod. Its interfaces, types, enums and
 constants are in `interfaces/`, `types/`, `enums/` and `constants/`, never
 inside a service or controller. Shared ones go under `src/common/`.
 
+Module names are plural. Table names are plural and in `snake_case`, such as
+`mock_payments`. The `outbox` module and the tables `booking`, `payment`, `resource`,
+`outbox_event` and `booking_history` are older than this rule. Do not rename one as a
+side effect of other work.
+
 Create a folder when its first real code arrives. Today `core/` has `database`
 and `secrets`.
 
@@ -67,6 +72,7 @@ Things to know:
   leave that constraint out.
 - Everything that changes a booking runs through `ResourceTransactionService` in the
   bookings module. It locks the resource and retries after a deadlock.
+- Expire holds only through `HoldExpiryService.expire`, which also records the event.
 - Two simultaneous bookings can fail with a deadlock (`40P01`) as well as an
   overlap (`23P01`).
 

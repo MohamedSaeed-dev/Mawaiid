@@ -22,8 +22,8 @@ model Booking {
   startsAt       DateTime      @map("starts_at")
   endsAt         DateTime      @map("ends_at")
   status         BookingStatus @default(Pending)
-  // When an unpaid hold lapses. A lapsed hold keeps blocking its time until a new
-  // booking needs that time and marks it EXPIRED.
+  // When an unpaid hold lapses. A lapsed hold keeps its time until it is marked
+  // EXPIRED, by a new booking that needs the time or by the background job.
   expiresAt      DateTime?     @map("expires_at")
   // The Idempotency-Key the client sent, so a repeated request finds its original
   // booking. Empty for a booking made without the API.
@@ -35,5 +35,7 @@ model Booking {
 
   // An empty range overlaps nothing, so it would slip past booking_no_overlap.
   @@check(expression: sql`starts_at < ends_at`, name: "booking_starts_before_ends")
+  // Finds the holds that have lapsed.
+  @@index([expiresAt], where: sql`(status = 'PENDING')`, name: "booking_pending_expiry")
   @@map("booking")
 }

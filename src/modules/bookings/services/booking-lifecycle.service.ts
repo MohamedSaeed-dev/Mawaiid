@@ -22,6 +22,7 @@ import type { PaymentResult } from '../interfaces/payment-result.interface';
 import { hasLapsed } from '../rules/hold-rules';
 import type { Booking } from '../types/booking.type';
 import { BookingEventsService } from './booking-events.service';
+import { HoldExpiryService } from './hold-expiry.service';
 import { ResourceTransactionService } from './resource-transaction.service';
 
 /**
@@ -39,6 +40,7 @@ export class BookingLifecycleService {
     private readonly prisma: PrismaService,
     private readonly transactions: ResourceTransactionService,
     private readonly events: BookingEventsService,
+    private readonly holdExpiry: HoldExpiryService,
     private readonly payments: PaymentsService,
   ) {}
 
@@ -187,18 +189,15 @@ export class BookingLifecycleService {
     const booking = await tx.orm.public.Booking.where({ id }).first();
     if (!booking) throw new BookingNotFoundError(id);
     const now = await databaseTime(tx);
-    return {
-      booking: hasLapsed(booking, now)
-        ? await this.changeStatus(tx, booking, 'EXPIRED')
-        : booking,
-      now,
-    };
+    if (!hasLapsed(booking, now)) return { booking, now };
+    const [expired] = await this.holdExpiry.expire(tx, [id], now);
+    return { booking: expired!, now };
   }
 
   private async changeStatus(
     tx: PrismaTransaction,
     { id }: Booking,
-    status: 'CONFIRMED' | 'CANCELLED' | 'EXPIRED',
+    status: 'CONFIRMED' | 'CANCELLED',
   ): Promise<Booking> {
     const [changed] = await tx.orm.public.Booking.where({ id }).updateAll({
       status,
@@ -208,7 +207,6 @@ export class BookingLifecycleService {
     const eventTypes = {
       CONFIRMED: BookingEventType.Confirmed,
       CANCELLED: BookingEventType.Cancelled,
-      EXPIRED: BookingEventType.Expired,
     };
     await this.events.record(tx, eventTypes[status], changed!);
     return changed!;

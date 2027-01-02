@@ -19,6 +19,8 @@ export class Secrets {
     readonly bookingHistoryConsumer = false,
     /** Whether this instance sends recorded events to Kafka. */
     readonly outboxPublisher = false,
+    /** Whether this instance expires the holds that nobody competes for. */
+    readonly holdExpiry = false,
   ) {}
 }
 
@@ -77,6 +79,11 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     problems.push('OUTBOX_PUBLISHER must be on or off');
   }
 
+  const holdExpiry = env['HOLD_EXPIRY'] ?? 'on';
+  if (holdExpiry !== 'on' && holdExpiry !== 'off') {
+    problems.push('HOLD_EXPIRY must be on or off');
+  }
+
   // Names the settings but never prints their values, which may be secret.
   if (problems.length > 0 || !paymentGateway) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
@@ -89,5 +96,6 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     kafkaBrokers,
     historyConsumer === 'on',
     publisher === 'on',
+    holdExpiry === 'on',
   );
 }

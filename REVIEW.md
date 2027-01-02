@@ -16,6 +16,7 @@ Check every change against these rules before it is merged.
 - Interfaces, types, enums and constants are in their module's `interfaces/`,
   `types/`, `enums/` and `constants/` folders. Shared ones are in the same folders under `src/common/`.
   Services and controllers import them and declare none.
+- New modules have plural names. New tables have plural names in `snake_case`.
 - Each Prisma model is in its own file in `src/core/database/schema/`, and the
   file starts with `// use prisma-8`.
 

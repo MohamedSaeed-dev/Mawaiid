@@ -25,8 +25,8 @@ already gave on 1 January 2027:
 | Step 3 | F8. Random delay between deadlock retries (built) | Small: Step 2 retries |
 | Step 3 | F3. Complete the booking lifecycle (built) | **Yes: Step 2 locking code and error answers** |
 | Step 4 | F4. Outbox publisher, safe with several instances, with retention (built) | **Yes: Step 1 outbox table** |
-| Step 5 | F7. Background job: mark expired holds | No: completes the approved option C |
-| Step 5, required before Step 8 | Background job: payment reconciliation | No: uses the Step 3 lifecycle |
+| Step 5 | F7. Background job: mark expired holds (built) | No: completes the approved option C |
+| Step 5, required before Step 8 | Background job: payment reconciliation | Small: two payment columns, and the Step 3 promise about confirming |
 | Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
 | Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
 | After Step 7 | Monitoring | Small: answers without the envelope, and a request id in the outbox table |
@@ -210,23 +210,51 @@ any money and must say so.
 - **Known limits:**
   - The history can be behind the booking. Bookings whose events Kafka no longer had
     when the consumer first ran have an incomplete one.
-  - Until Step 5, a hold that nobody touches after it lapsed has no `booking.expired`
-    event, although the API shows it as `EXPIRED`.
   - Events say nothing about a user, because bookings have no owner yet. Step 6 decides
     what they may say.
 - **Until F5:** anyone who can reach the API and knows a booking id can read its history.
 
 ## Step 5: background job
 
-The job has two duties: marking expired holds (F7) and payment reconciliation.
+Two scheduled jobs: one marks expired holds (F7), and one reconciles payments.
+
+**Decided** on 2 January 2027:
+
+1. Collected payments are checked until any refund that is owed is done. Those of
+   confirmed bookings are checked once a day until the booking starts. A refund found
+   this way is saved and logged as an alert, and the booking stays.
+2. The job confirms a hold that is paid and still valid. This changes a promise of
+   Step 3: the client's confirmation becomes the fast path, not the only one. With the
+   mock, every started payment leads to a confirmed booking unless the client cancels.
+3. An unpaid payment whose booking has ended is checked for 7 days, every hour on the
+   first day and then once a day. It then stays `PENDING`, because `FAILED` is final and
+   would hide money that arrives later.
+4. If the money of a confirmed booking can never be collected, the booking is cancelled
+   before its start. After the start it stays, and an alert is logged.
+5. Payments get `next_check_at` and `check_attempts`. An instance claims a payment by
+   moving its next check 5 minutes ahead, and never keeps the row locked while it asks
+   the gateway. It saves the next check only if nobody changed that time since its claim.
+6. Both jobs run every minute. One run handles up to 500 holds or 100 payments, and
+   starts nothing new after 50 seconds.
+7. The mock gateway saves its payments in a PostgreSQL table, `mock_payments`, which its
+   migration fills from the payments that exist. In memory it forgets them after a
+   restart, and a second instance never knows them.
+
+**Build order**, one pull request each:
+
+1. Expired holds (built).
+2. The mock gateway's table.
+3. Payment checks: the new columns, claiming, and a read that always asks the gateway.
+4. Money that is owed: the reconciliation job, with growing delays and decision 4.
+5. Paid holds (decision 2), the daily check (decision 1) and the alerts.
+6. A test of the whole path, and the remaining documents.
 
 ### F7. Mark expired holds
 
-- **Work:** a job that sets expired holds to `EXPIRED`, even when nobody competes
-  for their time.
+- **Built:** a job sets expired holds to `EXPIRED` every minute, even when nobody
+  competes for their time, and records one `booking.expired` event for each.
 - **Reason:** creation releases only the expired holds that overlap a new booking.
-  Any other expired hold stays `PENDING` in the database forever and never records a
-  `booking.expired` event. The API already shows it as `EXPIRED`.
+  Any other one stayed `PENDING` in the database forever and had no event.
 - **Design change:** none. This is the second half of option C, which was approved
   in Step 2.
 - **Why here:** it needs the same coordination between instances as the publisher,
@@ -234,9 +262,10 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
 - **Notes:**
   - The job takes the resource lock and checks the hold again under it, so it cannot
     expire a booking that is being confirmed.
-  - It records one `booking.expired` event for each hold.
-  - It may need an index on the expiry time of pending bookings.
-- **Decision:** how often it runs and how many holds it handles at a time.
+  - Creating a booking, the Step 3 requests and the job all expire a hold through the
+    same code.
+  - An index on the expiry time of pending bookings finds the overdue holds.
+  - The job returns no money. Reconciliation does that.
 
 ### Payment reconciliation
 
@@ -250,14 +279,10 @@ The job has two duties: marking expired holds (F7) and payment reconciliation.
   4. Log an alert for a mismatch it cannot fix. It never decides one itself.
 - **Reason:** Step 3 finishes an interrupted gateway call only when the client repeats
   the request. If nobody does, money stays uncollected or is never returned.
-- **Design change:** none.
+- **Design change:** two columns in the payment table (decision 5), and decision 2
+  changes the Step 3 promise.
 - **Why here:** it is required before Step 8 handles real money.
 - **Note:** the gateway is asked while no resource is locked, as in Step 3.
-- **Decisions:**
-  - How often it runs and how many payments it handles at a time.
-  - Which `COLLECTED` payments it checks. That status is not final, because a refund
-    can follow, so checking all of them would repeat every past payment in each run.
-  - What it does with a hold that is paid and still valid but was never confirmed.
 
 ## Deployment gate
 
