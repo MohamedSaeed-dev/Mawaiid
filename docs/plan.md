@@ -367,10 +367,9 @@ five existing tables plural names (built).
     later version of the package changes that.
 - **Build order**, one pull request each:
   1. Accounts: the package, the `users` and `sessions` tables, password hashing and the
-     hourly cleanup (built). Nothing changes for clients. The package's check on every
-     request stays off until part 2, because nobody can sign in before.
+     hourly cleanup (built).
   2. Signing in: the `/auth` requests, the check on every request, and the 401, 403 and
-     409 answers.
+     409 answers (built).
   3. Ownership: the owner of each booking, and keys for each user.
   4. Admins: only they create resources, and the command that makes one.
   5. Finish: the list of who may call each route, the whole-path test with two users, and
