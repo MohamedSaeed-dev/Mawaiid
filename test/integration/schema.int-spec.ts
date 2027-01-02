@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { Client, type DatabaseError } from 'pg';
 import { testDatabaseUrl } from './database';
+import { createUser } from './users';
 
 // Plain SQL on purpose: these tests prove what the database enforces by
 // itself, whatever the application code does.
@@ -18,6 +19,7 @@ const at = (time: string): string => `2030-01-01T${time}:00Z`;
 describe('database schema', () => {
   let db: Client;
   let resourceId: string;
+  let userId: string;
 
   const connect = async (): Promise<Client> => {
     const client = new Client({ connectionString: testDatabaseUrl() });
@@ -39,19 +41,22 @@ describe('database schema', () => {
     {
       status = 'CONFIRMED',
       resource = resourceId,
+      user = userId,
       client = db,
       key = null,
     }: {
       status?: string;
       resource?: string;
+      user?: string;
       client?: Client;
       key?: string | null;
     } = {},
   ): Promise<string> => {
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO bookings (resource_id, starts_at, ends_at, status, idempotency_key)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [resource, start, end, status, key],
+      `INSERT INTO bookings
+         (user_id, resource_id, starts_at, ends_at, status, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [user, resource, start, end, status, key],
     );
     return rows[0]!.id;
   };
@@ -85,6 +90,7 @@ describe('database schema', () => {
 
   beforeAll(async () => {
     db = await connect();
+    userId = await createUser(db);
   });
 
   afterAll(async () => {
@@ -258,6 +264,9 @@ describe('database schema', () => {
       await expect(
         book(at('10:00'), at('11:00'), { resource: null as never }),
       ).rejects.toMatchObject(missing);
+      await expect(
+        book(at('10:00'), at('11:00'), { user: null as never }),
+      ).rejects.toMatchObject(missing);
     });
 
     it('rejects an unknown status', async () => {
@@ -274,10 +283,18 @@ describe('database schema', () => {
     });
   });
 
+  it('keeps a user who has bookings', async () => {
+    const user = await createUser(db);
+    await book(at('10:00'), at('11:00'), { user });
+    await expect(
+      db.query('DELETE FROM users WHERE id = $1', [user]),
+    ).rejects.toMatchObject({ code: RESTRICT_VIOLATION });
+  });
+
   describe('booking idempotency key', () => {
     const repeatedKey: Partial<DatabaseError> = {
       code: UNIQUE_VIOLATION,
-      constraint: 'bookings_idempotency_key_key',
+      constraint: 'bookings_user_id_idempotency_key_key',
     };
 
     it('rejects a second booking with the same key at another time', async () => {
@@ -287,6 +304,13 @@ describe('database schema', () => {
         book(at('12:00'), at('13:00'), { key }),
       ).rejects.toMatchObject(repeatedKey);
       expect(await countBookings()).toBe(1);
+    });
+
+    it('accepts the same key from another user', async () => {
+      const key = randomUUID();
+      await book(at('10:00'), at('11:00'), { key });
+      await book(at('12:00'), at('13:00'), { key, user: await createUser(db) });
+      expect(await countBookings()).toBe(2);
     });
 
     it('rejects the same key on another resource', async () => {

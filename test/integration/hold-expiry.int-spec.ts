@@ -20,6 +20,7 @@ import {
   testDatabaseUrl,
 } from './database';
 import { testKafkaBrokers } from './kafka';
+import { createUser } from './users';
 
 // A database of its own, because the job expires every overdue hold it finds.
 const databaseName = 'mawaiid_hold_expiry_test';
@@ -36,6 +37,7 @@ describe('Hold expiry', () => {
     true,
   );
   let db: Client;
+  let userId: string;
   let instances: { prisma: PrismaService; expiry: HoldExpiryService }[];
 
   const connect = async (): Promise<Client> => {
@@ -63,6 +65,7 @@ describe('Hold expiry', () => {
     await createEmptyDatabase(databaseName);
     migrateDatabase(databaseName);
     db = await connect();
+    userId = await createUser(db);
     instances = Array.from({ length: 4 }, createInstance);
   });
 
@@ -101,15 +104,16 @@ describe('Hold expiry', () => {
     { status = 'PENDING', count = 1, day = 1 } = {},
   ): Promise<string[]> => {
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO bookings (resource_id, starts_at, ends_at, status, expires_at)
-       SELECT $1, start, start + interval '1 minute', $2, now() + $3::interval
+      `INSERT INTO bookings
+         (user_id, resource_id, starts_at, ends_at, status, expires_at)
+       SELECT $6, $1, start, start + interval '1 minute', $2, now() + $3::interval
        FROM (
          SELECT '2030-01-01T00:00:00Z'::timestamptz
            + make_interval(days => $5::int, mins => n) AS start
          FROM generate_series(1, $4::int) AS n
        ) AS times
        RETURNING id`,
-      [resourceId, status, expiresIn, count, day],
+      [resourceId, status, expiresIn, count, day, userId],
     );
     return rows.map(({ id }) => id);
   };

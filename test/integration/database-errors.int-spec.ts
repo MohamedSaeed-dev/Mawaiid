@@ -13,6 +13,7 @@ import { COURT } from './resources';
 describe('PostgreSQL errors through Prisma', () => {
   let moduleRef: TestingModule;
   let prisma: PrismaService;
+  let userId: string;
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -25,6 +26,12 @@ describe('PostgreSQL errors through Prisma', () => {
       .compile();
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
+    userId = (
+      await prisma.client.orm.public.User.create({
+        email: `${randomUUID()}@example.com`,
+        passwordHash: '!',
+      })
+    ).id;
   });
 
   afterAll(async () => {
@@ -36,6 +43,7 @@ describe('PostgreSQL errors through Prisma', () => {
 
   const book = (resourceId: string, hour: number, idempotencyKey?: string) =>
     prisma.client.orm.public.Booking.create({
+      userId,
       resourceId,
       startsAt: new Date(Date.UTC(2030, 0, 1, hour)),
       endsAt: new Date(Date.UTC(2030, 0, 1, hour + 1)),
@@ -57,7 +65,7 @@ describe('PostgreSQL errors through Prisma', () => {
     await book(resourceId, 10, key);
     await expect(book(resourceId, 12, key)).rejects.toMatchObject({
       sqlState: '23505',
-      constraint: 'bookings_idempotency_key_key',
+      constraint: 'bookings_user_id_idempotency_key_key',
     });
   });
 

@@ -26,8 +26,9 @@ export const MAX_RETRY_DELAY_MS = 100;
 /** The database constraint that rejects overlapping bookings. */
 export const NO_OVERLAP_CONSTRAINT = 'booking_no_overlap';
 
-/** The database constraint that rejects a repeated idempotency key. */
-export const IDEMPOTENCY_KEY_CONSTRAINT = 'bookings_idempotency_key_key';
+/** The database constraint that rejects a key that the same user repeats. */
+export const IDEMPOTENCY_KEY_CONSTRAINT =
+  'bookings_user_id_idempotency_key_key';
 
 /** The application does not start on a database without these. */
 export const REQUIRED_CONSTRAINTS: readonly RequiredConstraint[] = [

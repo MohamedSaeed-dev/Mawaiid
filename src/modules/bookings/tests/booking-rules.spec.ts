@@ -57,7 +57,7 @@ describe('isSameRequest', () => {
     startsAt: at('10:00:00'),
     endsAt: at('11:00:00'),
   };
-  const request = { ...booking, idempotencyKey: 'key' };
+  const request = { ...booking, userId: 'user', idempotencyKey: 'key' };
 
   it('matches the same resource and times', () => {
     expect(isSameRequest(booking, request)).toBe(true);
