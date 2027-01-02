@@ -30,6 +30,7 @@ describe('BookingErrorFilter', () => {
     getArgByIndex: () => response,
   } as unknown as ArgumentsHost;
   const request = {
+    userId: '0197a000-0000-7000-8000-00000000000d',
     resourceId: '0197a000-0000-7000-8000-00000000000a',
     idempotencyKey: '3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90',
     startsAt: new Date('2030-01-01T10:00:00Z'),

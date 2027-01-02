@@ -29,6 +29,7 @@ describe('BookingsService', () => {
   let prisma: PrismaService;
   let bookings: BookingsService;
   let resourceId: string;
+  let userId: string;
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -48,11 +49,20 @@ describe('BookingsService', () => {
     await moduleRef.init();
     prisma = moduleRef.get(PrismaService);
     bookings = moduleRef.get(BookingsService);
+    userId = await createUser();
   });
 
   afterAll(async () => {
     await moduleRef.close();
   });
+
+  const createUser = async (): Promise<string> =>
+    (
+      await prisma.client.orm.public.User.create({
+        email: `${randomUUID()}@example.com`,
+        passwordHash: '!',
+      })
+    ).id;
 
   const createResource = async (): Promise<string> =>
     (await prisma.client.orm.public.Resource.create(COURT)).id;
@@ -67,6 +77,7 @@ describe('BookingsService', () => {
   });
 
   const request = (change: Partial<BookingRequest> = {}): BookingRequest => ({
+    userId,
     resourceId,
     idempotencyKey: randomUUID(),
     startsAt: at('10:00'),
@@ -81,6 +92,7 @@ describe('BookingsService', () => {
   ) => {
     const { status = 'PENDING', hour = 10 } = change;
     return prisma.client.orm.public.Booking.create({
+      userId,
       resourceId,
       startsAt: new Date(Date.UTC(2030, 0, 1, hour)),
       endsAt: new Date(Date.UTC(2030, 0, 1, hour + 1)),
@@ -197,6 +209,36 @@ describe('BookingsService', () => {
       expect(failures[0]!.reason).toBeInstanceOf(IdempotencyKeyReusedError);
     });
 
+    it('lets exactly one of two users book the same time', async () => {
+      const other = await createUser();
+      const results = await Promise.allSettled([
+        bookings.create(request()),
+        bookings.create(request({ userId: other })),
+      ]);
+      const failures = results.filter((result) => result.status === 'rejected');
+      expect(failures).toHaveLength(1);
+      expect(failures[0]!.reason).toBeInstanceOf(TimeTakenError);
+      expect(await savedBookings()).toHaveLength(1);
+    });
+
+    it('accepts one key from two users at the same moment', async () => {
+      const first = request();
+      const second = {
+        ...first,
+        userId: await createUser(),
+        resourceId: await createResource(),
+      };
+      const results = await Promise.all([
+        bookings.create(first),
+        bookings.create(second),
+      ]);
+      expect(results.map(({ created }) => created)).toEqual([true, true]);
+      expect(results.map(({ booking }) => booking.userId)).toEqual([
+        userId,
+        second.userId,
+      ]);
+    });
+
     it('reports a busy resource when the lock takes too long', async () => {
       await prisma.client.transaction(async (holder) => {
         await holder.orm.public.Resource.where({ id: resourceId })
@@ -246,6 +288,26 @@ describe('BookingsService', () => {
           bookings.create({ ...original, ...change }),
         ).rejects.toThrow(IdempotencyKeyReusedError);
       }
+    });
+
+    it('never returns the booking of another user with the same key', async () => {
+      const original = request();
+      const { booking } = await bookings.create(original);
+      const copy = { ...original, userId: await createUser() };
+      await expect(bookings.create(copy)).rejects.toThrow(TimeTakenError);
+
+      const later = await bookings.create({
+        ...copy,
+        startsAt: at('12:00'),
+        endsAt: at('13:00'),
+      });
+      expect(later.created).toBe(true);
+      expect(later.booking.id).not.toBe(booking.id);
+      // Each user's key still finds their own booking.
+      expect(await bookings.create(original)).toEqual({
+        booking,
+        created: false,
+      });
     });
 
     it('does not remember the key of a refused request', async () => {

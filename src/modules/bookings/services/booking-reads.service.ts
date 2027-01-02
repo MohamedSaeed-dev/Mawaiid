@@ -20,22 +20,33 @@ import type { Booking } from '../types/booking.type';
 export class BookingReadsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async find(id: string): Promise<Booking> {
+  /** Finds a booking of the user. Anyone else's looks like one that is missing. */
+  async find(id: string, userId: string): Promise<Booking> {
     const now = await databaseTime(this.prisma.client);
     const booking = await this.prisma.client.orm.public.Booking.where({
       id,
+      userId,
     }).first();
     if (!booking) throw new BookingNotFoundError(id);
     return asShown(booking, now);
   }
 
   /**
-   * What happened to the booking, in order. Events arrive through Kafka, so the
-   * newest can be missing for a moment, and the list can even be empty.
+   * What happened to a booking of the user, in order. Events arrive through
+   * Kafka, so the newest can be missing for a moment, and the list can even be
+   * empty.
    */
-  async findHistory(bookingId: string): Promise<BookingHistoryEvent[]> {
+  async findHistory(
+    bookingId: string,
+    userId: string,
+  ): Promise<BookingHistoryEvent[]> {
     const { orm } = this.prisma.client;
-    const booking = await orm.public.Booking.where({ id: bookingId }).first();
+    const booking = await orm.public.Booking.where({
+      id: bookingId,
+      userId,
+    })
+      .select('id')
+      .first();
     if (!booking) throw new BookingNotFoundError(bookingId);
 
     // recordedAt can disagree with the real order, and sequence cannot.

@@ -25,6 +25,7 @@ describe('BookingsService', () => {
     ]),
   );
   const request: BookingRequest = {
+    userId: '0197a000-0000-7000-8000-00000000000d',
     resourceId: '0197a000-0000-7000-8000-00000000000a',
     idempotencyKey: '0197a000-0000-7000-8000-00000000000b',
     startsAt: new Date('2030-01-01T10:00:00Z'),
@@ -50,7 +51,7 @@ describe('BookingsService', () => {
     ],
     [
       'a repeated key',
-      { sqlState: '23505', constraint: 'bookings_idempotency_key_key' },
+      { sqlState: '23505', constraint: 'bookings_user_id_idempotency_key_key' },
       IdempotencyKeyReusedError,
     ],
   ])('translates %s', async (_name, options, expected) => {

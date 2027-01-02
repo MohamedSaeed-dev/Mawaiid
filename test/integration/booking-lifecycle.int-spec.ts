@@ -27,6 +27,7 @@ import { MockPaymentGateway } from '../../src/modules/payments/services/mock-pay
 import { testDatabaseUrl } from './database';
 import { testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
+import { createUser } from './users';
 
 const MINUTE = 60 * 1000;
 const at = (time: string): Date => new Date(`2030-01-01T${time}:00Z`);
@@ -39,6 +40,7 @@ describe('BookingLifecycleService', () => {
   let gateway: MockPaymentGateway;
   let db: Client;
   let resourceId: string;
+  let userId: string;
 
   beforeAll(async () => {
     moduleRef = await Test.createTestingModule({
@@ -56,6 +58,7 @@ describe('BookingLifecycleService', () => {
     gateway = moduleRef.get(MockPaymentGateway, { strict: false });
     db = new Client({ connectionString: testDatabaseUrl() });
     await db.connect();
+    userId = await createUser(db);
   });
 
   afterAll(async () => {
@@ -76,6 +79,7 @@ describe('BookingLifecycleService', () => {
 
   const book = async (): Promise<string> => {
     const { booking } = await bookings.create({
+      userId,
       resourceId,
       idempotencyKey: randomUUID(),
       startsAt: at('10:00'),
@@ -87,13 +91,13 @@ describe('BookingLifecycleService', () => {
   /** The mock reserves the amount as soon as the payment starts. */
   const bookAndPay = async (): Promise<string> => {
     const id = await book();
-    await lifecycle.startPayment(id);
+    await lifecycle.startPayment(id, userId);
     return id;
   };
 
   const bookAndConfirm = async (): Promise<string> => {
     const id = await bookAndPay();
-    await lifecycle.confirm(id);
+    await lifecycle.confirm(id, userId);
     return id;
   };
 
@@ -191,7 +195,7 @@ describe('BookingLifecycleService', () => {
   describe('startPayment', () => {
     it('saves a payment with the price of the resource', async () => {
       const id = await book();
-      const { payment, created } = await lifecycle.startPayment(id);
+      const { payment, created } = await lifecycle.startPayment(id, userId);
       expect(created).toBe(true);
       expect(payment).toMatchObject({
         bookingId: id,
@@ -207,7 +211,7 @@ describe('BookingLifecycleService', () => {
     it('gives 20 simultaneous requests the same payment', async () => {
       const id = await book();
       const results = await Promise.all(
-        Array.from({ length: 20 }, () => lifecycle.startPayment(id)),
+        Array.from({ length: 20 }, () => lifecycle.startPayment(id, userId)),
       );
       expect(new Set(results.map(({ payment }) => payment.id)).size).toBe(1);
       expect(results.filter(({ created }) => created)).toHaveLength(1);
@@ -217,12 +221,14 @@ describe('BookingLifecycleService', () => {
     it('starts a new payment after a declined one', async () => {
       const id = await bookAndPay();
       await simulate(id, 'FAILED');
-      expect(await lifecycle.startPayment(id)).toMatchObject({ created: true });
+      expect(await lifecycle.startPayment(id, userId)).toMatchObject({
+        created: true,
+      });
       expect((await paymentsOf(id)).map(({ status }) => status)).toEqual([
         'FAILED',
         'PENDING',
       ]);
-      await expect(lifecycle.confirm(id)).resolves.toMatchObject({
+      await expect(lifecycle.confirm(id, userId)).resolves.toMatchObject({
         status: 'CONFIRMED',
       });
     });
@@ -230,12 +236,12 @@ describe('BookingLifecycleService', () => {
     it('finishes a payment that never reached the gateway', async () => {
       const id = await book();
       jest.spyOn(gateway, 'start').mockRejectedValueOnce(unavailable());
-      await expect(lifecycle.startPayment(id)).rejects.toThrow(
+      await expect(lifecycle.startPayment(id, userId)).rejects.toThrow(
         PaymentUnavailableError,
       );
       expect(await paymentsOf(id)).toMatchObject([{ gatewayPaymentId: null }]);
 
-      const { payment, created } = await lifecycle.startPayment(id);
+      const { payment, created } = await lifecycle.startPayment(id, userId);
       expect(created).toBe(false);
       expect(payment.gatewayPaymentId).toEqual(expect.any(String));
       expect(await paymentsOf(id)).toHaveLength(1);
@@ -246,7 +252,7 @@ describe('BookingLifecycleService', () => {
       jest
         .spyOn(gateway, 'start')
         .mockRejectedValueOnce(new PaymentRefusedError('no'));
-      await expect(lifecycle.startPayment(id)).rejects.toMatchObject({
+      await expect(lifecycle.startPayment(id, userId)).rejects.toMatchObject({
         constructor: PaymentNotCompletedError,
         paymentStatus: 'FAILED',
       });
@@ -254,7 +260,7 @@ describe('BookingLifecycleService', () => {
 
     it('returns the payment of a confirmed booking', async () => {
       const id = await bookAndConfirm();
-      expect(await lifecycle.startPayment(id)).toMatchObject({
+      expect(await lifecycle.startPayment(id, userId)).toMatchObject({
         created: false,
         payment: { status: 'COLLECTED' },
       });
@@ -263,7 +269,7 @@ describe('BookingLifecycleService', () => {
     it('refuses an expired hold', async () => {
       const id = await book();
       await letHoldLapse(id);
-      await expect(lifecycle.startPayment(id)).rejects.toThrow(
+      await expect(lifecycle.startPayment(id, userId)).rejects.toThrow(
         HoldExpiredError,
       );
       expect(await paymentsOf(id)).toEqual([]);
@@ -271,8 +277,8 @@ describe('BookingLifecycleService', () => {
 
     it('refuses a cancelled booking', async () => {
       const id = await book();
-      await lifecycle.cancel(id);
-      await expect(lifecycle.startPayment(id)).rejects.toThrow(
+      await lifecycle.cancel(id, userId);
+      await expect(lifecycle.startPayment(id, userId)).rejects.toThrow(
         BookingCancelledError,
       );
     });
@@ -281,7 +287,7 @@ describe('BookingLifecycleService', () => {
   describe('confirm', () => {
     it('confirms a paid hold, collects the money and records one event', async () => {
       const id = await bookAndPay();
-      const booking = await lifecycle.confirm(id);
+      const booking = await lifecycle.confirm(id, userId);
       expect(booking).toMatchObject({ status: 'CONFIRMED', expiresAt: null });
       expect(await savedBooking(id)).toEqual(booking);
       expect(await moneyOf(id)).toEqual(both('COLLECTED'));
@@ -294,7 +300,7 @@ describe('BookingLifecycleService', () => {
     it('confirms once for 20 simultaneous requests', async () => {
       const id = await bookAndPay();
       const results = await Promise.all(
-        Array.from({ length: 20 }, () => lifecycle.confirm(id)),
+        Array.from({ length: 20 }, () => lifecycle.confirm(id, userId)),
       );
       for (const { status } of results) expect(status).toBe('CONFIRMED');
       expect(await moneyOf(id)).toEqual(both('COLLECTED'));
@@ -306,7 +312,7 @@ describe('BookingLifecycleService', () => {
 
     it('refuses a hold without a payment', async () => {
       const id = await book();
-      await expect(lifecycle.confirm(id)).rejects.toMatchObject({
+      await expect(lifecycle.confirm(id, userId)).rejects.toMatchObject({
         constructor: PaymentNotCompletedError,
         paymentStatus: null,
       });
@@ -318,7 +324,7 @@ describe('BookingLifecycleService', () => {
       async (status) => {
         const id = await bookAndPay();
         await simulate(id, status);
-        await expect(lifecycle.confirm(id)).rejects.toMatchObject({
+        await expect(lifecycle.confirm(id, userId)).rejects.toMatchObject({
           constructor: PaymentNotCompletedError,
           paymentStatus: status,
         });
@@ -330,11 +336,15 @@ describe('BookingLifecycleService', () => {
     it('refuses an expired hold and returns the money', async () => {
       const id = await bookAndPay();
       await letHoldLapse(id);
-      await expect(lifecycle.confirm(id)).rejects.toThrow(HoldExpiredError);
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
+        HoldExpiredError,
+      );
       expect((await savedBooking(id)).status).toBe('EXPIRED');
       expect(await moneyOf(id)).toEqual(both('RELEASED'));
       // A repeat answers the same and records nothing new.
-      await expect(lifecycle.confirm(id)).rejects.toThrow(HoldExpiredError);
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
+        HoldExpiredError,
+      );
       expect(await eventsOf(id)).toEqual([
         'booking.created',
         'booking.expired',
@@ -344,15 +354,17 @@ describe('BookingLifecycleService', () => {
     it('refuses an expired hold that nobody paid for', async () => {
       const id = await book();
       await letHoldLapse(id);
-      await expect(lifecycle.confirm(id)).rejects.toThrow(HoldExpiredError);
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
+        HoldExpiredError,
+      );
     });
 
     it('returns money that was paid after the booking was cancelled', async () => {
       const id = await bookAndPay();
       await simulate(id, 'PENDING');
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       await simulate(id, 'RESERVED');
-      await expect(lifecycle.confirm(id)).rejects.toThrow(
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
         BookingCancelledError,
       );
       expect(await moneyOf(id)).toEqual(both('RELEASED'));
@@ -365,7 +377,7 @@ describe('BookingLifecycleService', () => {
         amountMinor: 1,
         currency: 'SAR',
       });
-      await expect(lifecycle.confirm(id)).rejects.toMatchObject({
+      await expect(lifecycle.confirm(id, userId)).rejects.toMatchObject({
         constructor: PaymentNotCompletedError,
         paymentStatus: 'RELEASED',
       });
@@ -376,22 +388,22 @@ describe('BookingLifecycleService', () => {
     it('changes nothing while the gateway cannot be reached', async () => {
       const id = await bookAndPay();
       jest.spyOn(gateway, 'read').mockRejectedValueOnce(unavailable());
-      await expect(lifecycle.confirm(id)).rejects.toThrow(
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
         PaymentUnavailableError,
       );
       expect((await savedBooking(id)).status).toBe('PENDING');
-      await expect(lifecycle.confirm(id)).resolves.toBeDefined();
+      await expect(lifecycle.confirm(id, userId)).resolves.toBeDefined();
     });
 
     it('keeps the booking when collecting fails for a while', async () => {
       const id = await bookAndPay();
       jest.spyOn(gateway, 'collect').mockRejectedValueOnce(unavailable());
-      await expect(lifecycle.confirm(id)).resolves.toMatchObject({
+      await expect(lifecycle.confirm(id, userId)).resolves.toMatchObject({
         status: 'CONFIRMED',
       });
       expect(await moneyOf(id)).toEqual(both('RESERVED'));
 
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       expect(await moneyOf(id)).toEqual(both('COLLECTED'));
       expect(await eventsOf(id)).toEqual([
         'booking.created',
@@ -404,7 +416,7 @@ describe('BookingLifecycleService', () => {
       jest
         .spyOn(gateway, 'collect')
         .mockRejectedValueOnce(new PaymentRefusedError('no'));
-      await expect(lifecycle.confirm(id)).rejects.toThrow(
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
         PaymentNotCompletedError,
       );
       expect((await savedBooking(id)).status).toBe('CANCELLED');
@@ -421,7 +433,9 @@ describe('BookingLifecycleService', () => {
       jest
         .spyOn(moduleRef.get(OutboxService, { strict: false }), 'record')
         .mockRejectedValueOnce(new Error('outbox failed'));
-      await expect(lifecycle.confirm(id)).rejects.toThrow('outbox failed');
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
+        'outbox failed',
+      );
       expect((await savedBooking(id)).status).toBe('PENDING');
       expect(await moneyOf(id)).toMatchObject({ atGateway: 'RESERVED' });
     });
@@ -430,10 +444,10 @@ describe('BookingLifecycleService', () => {
   describe('cancel', () => {
     it('cancels an unpaid hold, and can be repeated', async () => {
       const id = await book();
-      await expect(lifecycle.cancel(id)).resolves.toMatchObject({
+      await expect(lifecycle.cancel(id, userId)).resolves.toMatchObject({
         status: 'CANCELLED',
       });
-      await expect(lifecycle.cancel(id)).resolves.toMatchObject({
+      await expect(lifecycle.cancel(id, userId)).resolves.toMatchObject({
         status: 'CANCELLED',
       });
       expect(await eventsOf(id)).toEqual([
@@ -446,20 +460,22 @@ describe('BookingLifecycleService', () => {
 
     it('releases the money of a paid hold', async () => {
       const id = await bookAndPay();
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       expect(await moneyOf(id)).toEqual(both('RELEASED'));
     });
 
     it('refunds a confirmed booking', async () => {
       const id = await bookAndConfirm();
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       expect(await moneyOf(id)).toEqual(both('REFUNDED'));
     });
 
     it('refuses a confirmed booking that has started', async () => {
       const id = await bookAndConfirm();
       await change(id, { startsAt: new Date(Date.now() - MINUTE) });
-      await expect(lifecycle.cancel(id)).rejects.toThrow(BookingStartedError);
+      await expect(lifecycle.cancel(id, userId)).rejects.toThrow(
+        BookingStartedError,
+      );
       expect((await savedBooking(id)).status).toBe('CONFIRMED');
       expect(await moneyOf(id)).toEqual(both('COLLECTED'));
     });
@@ -467,7 +483,9 @@ describe('BookingLifecycleService', () => {
     it('refuses an expired hold and returns the money', async () => {
       const id = await bookAndPay();
       await letHoldLapse(id);
-      await expect(lifecycle.cancel(id)).rejects.toThrow(HoldExpiredError);
+      await expect(lifecycle.cancel(id, userId)).rejects.toThrow(
+        HoldExpiredError,
+      );
       expect((await savedBooking(id)).status).toBe('EXPIRED');
       expect(await moneyOf(id)).toEqual(both('RELEASED'));
     });
@@ -475,12 +493,12 @@ describe('BookingLifecycleService', () => {
     it('returns the money on a repeat when the gateway failed before', async () => {
       const id = await bookAndConfirm();
       jest.spyOn(gateway, 'giveBack').mockRejectedValueOnce(unavailable());
-      await expect(lifecycle.cancel(id)).resolves.toMatchObject({
+      await expect(lifecycle.cancel(id, userId)).resolves.toMatchObject({
         status: 'CANCELLED',
       });
       expect(await moneyOf(id)).toEqual(both('COLLECTED'));
 
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       expect(await moneyOf(id)).toEqual(both('REFUNDED'));
     });
   });
@@ -490,10 +508,10 @@ describe('BookingLifecycleService', () => {
       const id = await bookAndPay();
       await simulate(id, 'COLLECTED');
       const collect = jest.spyOn(gateway, 'collect');
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       expect(collect).not.toHaveBeenCalled();
       expect(await moneyOf(id)).toEqual(both('COLLECTED'));
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       expect(await moneyOf(id)).toEqual(both('REFUNDED'));
     });
 
@@ -501,7 +519,9 @@ describe('BookingLifecycleService', () => {
       const id = await bookAndPay();
       await simulate(id, 'COLLECTED');
       await letHoldLapse(id);
-      await expect(lifecycle.confirm(id)).rejects.toThrow(HoldExpiredError);
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
+        HoldExpiredError,
+      );
       expect(await moneyOf(id)).toEqual(both('REFUNDED'));
     });
   });
@@ -540,7 +560,7 @@ describe('BookingLifecycleService', () => {
       const id = await bookAndPay();
       await postpone(id);
       jest.spyOn(gateway, 'collect').mockRejectedValueOnce(unavailable());
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       await expectSoon(id);
     });
 
@@ -548,7 +568,7 @@ describe('BookingLifecycleService', () => {
       const id = await bookAndConfirm();
       await postpone(id);
       jest.spyOn(gateway, 'giveBack').mockRejectedValueOnce(unavailable());
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       await expectSoon(id);
     });
 
@@ -567,12 +587,14 @@ describe('BookingLifecycleService', () => {
       jest
         .spyOn(moduleRef.get(OutboxService, { strict: false }), 'record')
         .mockRejectedValueOnce(new Error('outbox failed'));
-      await expect(lifecycle.confirm(id)).rejects.toThrow('outbox failed');
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
+        'outbox failed',
+      );
       expect(await nextCheckOf(id)).toMatchObject({ attempts: 3 });
 
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       await postpone(id);
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       expect(await nextCheckOf(id)).toMatchObject({ attempts: 3 });
     });
   });
@@ -583,7 +605,7 @@ describe('BookingLifecycleService', () => {
       async (first) => {
         const id = await bookAndPay();
         await letHoldLapse(id);
-        const confirm = () => lifecycle.confirm(id);
+        const confirm = () => lifecycle.confirm(id, userId);
         const calls = first === 'confirms' ? [confirm, book] : [book, confirm];
         const results = await inOrder<unknown[]>(...calls);
         const [late, created] =
@@ -606,8 +628,8 @@ describe('BookingLifecycleService', () => {
     it('confirms and then cancels: the booking ends cancelled and the money returns', async () => {
       const id = await bookAndPay();
       const [, cancelled] = await inOrder(
-        () => lifecycle.confirm(id),
-        () => lifecycle.cancel(id),
+        () => lifecycle.confirm(id, userId),
+        () => lifecycle.cancel(id, userId),
       );
       expect(cancelled!.status).toBe('fulfilled');
       expect((await savedBooking(id)).status).toBe('CANCELLED');
@@ -624,8 +646,8 @@ describe('BookingLifecycleService', () => {
     it('cancels and then confirms: the confirmation is refused', async () => {
       const id = await bookAndPay();
       const [cancelled, confirmed] = await inOrder(
-        () => lifecycle.cancel(id),
-        () => lifecycle.confirm(id),
+        () => lifecycle.cancel(id, userId),
+        () => lifecycle.confirm(id, userId),
       );
       expect(cancelled!.status).toBe('fulfilled');
       expect(confirmed).toMatchObject({
@@ -639,10 +661,10 @@ describe('BookingLifecycleService', () => {
       const id = await bookAndPay();
       const collect = gateway.collect.bind(gateway);
       jest.spyOn(gateway, 'collect').mockImplementationOnce(async (payment) => {
-        await lifecycle.cancel(id);
+        await lifecycle.cancel(id, userId);
         return collect(payment);
       });
-      await expect(lifecycle.confirm(id)).rejects.toThrow(
+      await expect(lifecycle.confirm(id, userId)).rejects.toThrow(
         BookingCancelledError,
       );
       expect(await moneyOf(id)).toEqual(both('RELEASED'));
@@ -658,9 +680,9 @@ describe('BookingLifecycleService', () => {
       const collect = gateway.collect.bind(gateway);
       jest.spyOn(gateway, 'collect').mockImplementationOnce(async (payment) => {
         await collect(payment);
-        await lifecycle.cancel(id);
+        await lifecycle.cancel(id, userId);
       });
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       expect((await savedBooking(id)).status).toBe('CANCELLED');
       expect(await moneyOf(id)).toEqual(both('REFUNDED'));
     });
@@ -676,6 +698,7 @@ describe('BookingLifecycleService', () => {
           .spyOn(gateway, operation)
           .mockImplementationOnce(async (payment) => {
             await bookings.create({
+              userId,
               resourceId,
               idempotencyKey: randomUUID(),
               startsAt: at(operation === 'read' ? '12:00' : '13:00'),
@@ -685,7 +708,7 @@ describe('BookingLifecycleService', () => {
             return original(payment);
           });
       }
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       expect(during).toEqual(['read', 'collect']);
     });
   });
@@ -693,7 +716,7 @@ describe('BookingLifecycleService', () => {
   it.each(['startPayment', 'confirm', 'cancel'] as const)(
     '%s refuses an unknown booking',
     async (action) => {
-      await expect(lifecycle[action](randomUUID())).rejects.toThrow(
+      await expect(lifecycle[action](randomUUID(), userId)).rejects.toThrow(
         BookingNotFoundError,
       );
     },

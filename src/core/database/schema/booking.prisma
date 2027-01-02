@@ -19,6 +19,8 @@ enum BookingStatus {
 model Booking {
   id             Uuid          @id @default(sql`uuidv7()`)
   resourceId     Uuid          @map("resource_id")
+  // The customer who made the booking. Only they can see or change it.
+  userId         Uuid          @map("user_id")
   startsAt       DateTime      @map("starts_at")
   endsAt         DateTime      @map("ends_at")
   status         BookingStatus @default(Pending)
@@ -26,15 +28,19 @@ model Booking {
   // EXPIRED, by a new booking that needs the time or by the background job.
   expiresAt      DateTime?     @map("expires_at")
   // The Idempotency-Key the client sent, so a repeated request finds its original
-  // booking. Empty for a booking made without the API.
-  idempotencyKey Uuid?         @unique @map("idempotency_key")
+  // booking. Empty for a booking made without the API. Two users can send the same
+  // key, so it is unique only for each user.
+  idempotencyKey Uuid?         @map("idempotency_key")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @default(now()) @onUpdate(now()) @map("updated_at")
   resource       Resource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  // No index of its own: the unique key below starts with the user.
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict, index: false)
   payments       Payment[]
 
   // An empty range overlaps nothing, so it would slip past booking_no_overlap.
   @@check(expression: sql`starts_at < ends_at`, name: "booking_starts_before_ends")
+  @@unique([userId, idempotencyKey])
   // Finds the holds that have lapsed.
   @@index([expiresAt], where: sql`(status = 'PENDING')`, name: "booking_pending_expiry")
   @@map("bookings")

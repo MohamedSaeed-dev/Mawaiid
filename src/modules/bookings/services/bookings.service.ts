@@ -46,7 +46,7 @@ export class BookingsService {
         throw new TimeTakenError(request);
       }
       // The lock makes requests for one resource take turns, so this is a
-      // simultaneous request that used the key on another resource.
+      // simultaneous request of the same user, with the key on another resource.
       if (violatesConstraint(error, IDEMPOTENCY_KEY_CONSTRAINT)) {
         throw new IdempotencyKeyReusedError(request.idempotencyKey);
       }
@@ -60,7 +60,10 @@ export class BookingsService {
   ): Promise<BookingResult> {
     const now = await databaseTime(tx);
     // Before the overlap check, or a retry would conflict with its own booking.
+    // The key counts only for its user, who must never receive the booking of
+    // someone else with the same key.
     const original = await tx.orm.public.Booking.where({
+      userId: request.userId,
       idempotencyKey: request.idempotencyKey,
     }).first();
     if (original) {
@@ -74,6 +77,7 @@ export class BookingsService {
     await this.releaseExpiredHolds(tx, request, now);
 
     const booking = await tx.orm.public.Booking.create({
+      userId: request.userId,
       resourceId: request.resourceId,
       startsAt: request.startsAt,
       endsAt: request.endsAt,

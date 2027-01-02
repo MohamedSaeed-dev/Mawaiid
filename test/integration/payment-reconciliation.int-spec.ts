@@ -27,6 +27,7 @@ import {
   testDatabaseUrl,
 } from './database';
 import { testKafkaBrokers } from './kafka';
+import { createUser } from './users';
 
 // A database of its own, because the job checks every payment that is due.
 const databaseName = 'mawaiid_reconciliation_test';
@@ -54,6 +55,7 @@ describe('Payment reconciliation', () => {
   let gateway: MockPaymentGateway;
   let logged: jest.SpyInstance;
   let resourceId: string;
+  let userId: string;
 
   /** Each has its own connections, like an instance of the application. */
   const createInstance = async (): Promise<TestingModule> => {
@@ -71,6 +73,7 @@ describe('Payment reconciliation', () => {
     migrateDatabase(databaseName);
     db = new Client({ connectionString: secrets.databaseUrl });
     await db.connect();
+    userId = await createUser(db);
     instances = await Promise.all(Array.from({ length: 3 }, createInstance));
     const [first] = instances;
     bookings = first!.get(BookingsService);
@@ -108,12 +111,13 @@ describe('Payment reconciliation', () => {
 
   const bookAndPay = async (): Promise<string> => {
     const { booking } = await bookings.create({
+      userId,
       resourceId,
       idempotencyKey: randomUUID(),
       startsAt: new Date('2030-01-01T10:00:00Z'),
       endsAt: new Date('2030-01-01T11:00:00Z'),
     });
-    await lifecycle.startPayment(booking.id);
+    await lifecycle.startPayment(booking.id, userId);
     return booking.id;
   };
 
@@ -121,7 +125,7 @@ describe('Payment reconciliation', () => {
   const confirmWithoutCollecting = async (): Promise<string> => {
     const id = await bookAndPay();
     jest.spyOn(gateway, 'collect').mockRejectedValueOnce(unavailable());
-    await lifecycle.confirm(id);
+    await lifecycle.confirm(id, userId);
     expect(await stateOf(id)).toMatchObject({
       booking: 'CONFIRMED',
       saved: 'RESERVED',
@@ -208,9 +212,9 @@ describe('Payment reconciliation', () => {
 
     it('returns it after a cancellation', async () => {
       const id = await bookAndPay();
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       jest.spyOn(gateway, 'giveBack').mockRejectedValueOnce(unavailable());
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       expect(await stateOf(id)).toMatchObject({ saved: 'COLLECTED' });
 
       await runWhenDue();
@@ -241,7 +245,7 @@ describe('Payment reconciliation', () => {
     it('returns it when the customer paid after the booking was cancelled', async () => {
       const id = await bookAndPay();
       await gateway.simulate(await gatewayIdOf(id), 'PENDING');
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       await runWhenDue();
       expect(await stateOf(id)).toMatchObject({ saved: 'PENDING' });
       await expectNextCheckIn(id, HOUR);
@@ -261,7 +265,7 @@ describe('Payment reconciliation', () => {
       const id = await bookAndPay();
       const gatewayId = await gatewayIdOf(id);
       await gateway.simulate(gatewayId, 'PENDING');
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       await db.query('UPDATE payments SET next_check_at = NULL');
       await gateway.simulate(gatewayId, 'RESERVED');
 
@@ -269,7 +273,7 @@ describe('Payment reconciliation', () => {
         .spyOn(gateway, 'giveBack')
         .mockRejectedValue(unavailable());
       // Two of the three refuse the request, because the booking has ended.
-      await lifecycle[request](id).catch(() => undefined);
+      await lifecycle[request](id, userId).catch(() => undefined);
       await expectNextCheckIn(id, MINUTE);
 
       giveBack.mockRestore();
@@ -289,7 +293,7 @@ describe('Payment reconciliation', () => {
       const giveBack = jest
         .spyOn(gateway, 'giveBack')
         .mockRejectedValue(kind === 'unavailable' ? unavailable() : refused());
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
 
       for (const [attempts, minutes] of [
         [1, 1],
@@ -409,7 +413,7 @@ describe('Payment reconciliation', () => {
             .spyOn(gateway, 'read')
             .mockImplementationOnce(async (payment) => {
               const answer = await read(payment);
-              await lifecycle.cancel(id);
+              await lifecycle.cancel(id, userId);
               return answer;
             });
         } else {
@@ -417,7 +421,7 @@ describe('Payment reconciliation', () => {
           jest
             .spyOn(gateway, 'collect')
             .mockImplementationOnce(async (payment) => {
-              await lifecycle.cancel(id);
+              await lifecycle.cancel(id, userId);
               await collect(payment);
             });
         }
@@ -455,7 +459,7 @@ describe('Payment reconciliation', () => {
       const id = await bookAndPay();
       await makeDue();
       await Promise.all([
-        lifecycle.confirm(id),
+        lifecycle.confirm(id, userId),
         ...instances.map((instance) =>
           instance.get(PaymentReconciliationService).reconcile(),
         ),
@@ -507,7 +511,7 @@ describe('Payment reconciliation', () => {
       const id = await confirmWithoutCollecting();
       await start(id);
       jest.spyOn(gateway, 'collect').mockRejectedValue(refused());
-      await expect(lifecycle.confirm(id)).resolves.toMatchObject({
+      await expect(lifecycle.confirm(id, userId)).resolves.toMatchObject({
         id,
         status: 'CONFIRMED',
       });
@@ -568,8 +572,8 @@ describe('Payment reconciliation', () => {
       // The customer pays again while the job asks about the declined payment.
       jest.spyOn(gateway, 'read').mockImplementationOnce(async (payment) => {
         const answer = await read(payment);
-        await lifecycle.startPayment(id);
-        await lifecycle.confirm(id);
+        await lifecycle.startPayment(id, userId);
+        await lifecycle.confirm(id, userId);
         return answer;
       });
       await runWhenDue();
@@ -584,7 +588,7 @@ describe('Payment reconciliation', () => {
   describe('a payment that the gateway disagrees about', () => {
     const confirmed = async (): Promise<string> => {
       const id = await bookAndPay();
-      await lifecycle.confirm(id);
+      await lifecycle.confirm(id, userId);
       return id;
     };
     const paymentIdOf = async (bookingId: string): Promise<string> =>
@@ -660,7 +664,7 @@ describe('Payment reconciliation', () => {
       const id = await confirmed();
       const read = gateway.read.bind(gateway);
       jest.spyOn(gateway, 'read').mockImplementationOnce(async (payment) => {
-        await lifecycle.cancel(id);
+        await lifecycle.cancel(id, userId);
         return read(payment);
       });
       await runWhenDue();
@@ -689,7 +693,7 @@ describe('Payment reconciliation', () => {
       const id = await confirmWithoutCollecting();
       const read = gateway.read.bind(gateway);
       jest.spyOn(gateway, 'read').mockImplementationOnce(async (payment) => {
-        await lifecycle.confirm(id);
+        await lifecycle.confirm(id, userId);
         await gateway.simulate(payment, 'REFUNDED');
         return read(payment);
       });
@@ -706,7 +710,7 @@ describe('Payment reconciliation', () => {
       const id = await confirmed();
       await db.query(change.amount);
       jest.spyOn(gateway, 'giveBack').mockRejectedValueOnce(unavailable());
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       logged.mockClear();
       await runWhenDue();
       expect(await stateOf(id)).toMatchObject({
@@ -720,7 +724,7 @@ describe('Payment reconciliation', () => {
     it('asks once a day when the gateway does not know what to return', async () => {
       const id = await confirmed();
       await db.query(change.unknown);
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       logged.mockClear();
       await runWhenDue();
       expect(await stateOf(id)).toMatchObject({ saved: 'COLLECTED' });
@@ -734,7 +738,7 @@ describe('Payment reconciliation', () => {
     const collect = gateway.collect.bind(gateway);
     jest.spyOn(gateway, 'collect').mockImplementationOnce(async (payment) => {
       jest.spyOn(gateway, 'giveBack').mockRejectedValueOnce(unavailable());
-      await lifecycle.cancel(id);
+      await lifecycle.cancel(id, userId);
       await collect(payment);
     });
     await runWhenDue();
@@ -759,8 +763,8 @@ describe('Payment reconciliation', () => {
   ): Promise<void> => {
     await db.query(
       `WITH booked AS (
-         INSERT INTO bookings (resource_id, starts_at, ends_at, status)
-         SELECT $1, start, start + interval '1 minute', 'CONFIRMED'
+         INSERT INTO bookings (user_id, resource_id, starts_at, ends_at, status)
+         SELECT $5, $1, start, start + interval '1 minute', 'CONFIRMED'
          FROM (
            SELECT $3::timestamptz + make_interval(mins => n) AS start
            FROM generate_series(1, $2::int) AS n
@@ -775,7 +779,7 @@ describe('Payment reconciliation', () => {
        )
        INSERT INTO mock_payments (id, status, amount_minor, currency)
        SELECT gateway_payment_id, 'RESERVED', 10000, 'SAR' FROM paid`,
-      [resourceId, count, firstStart, dueFor],
+      [resourceId, count, firstStart, dueFor, userId],
     );
   };
 

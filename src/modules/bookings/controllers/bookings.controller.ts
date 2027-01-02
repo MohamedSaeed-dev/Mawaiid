@@ -1,3 +1,4 @@
+import { CurrentUser } from '@nestjs/authentication';
 import {
   Body,
   Controller,
@@ -38,6 +39,7 @@ import { BookingLifecycleService } from '../services/booking-lifecycle.service';
 import { BookingReadsService } from '../services/booking-reads.service';
 import { BookingsService } from '../services/bookings.service';
 
+/** Everyone reaches only their own bookings. Any other answers 404. */
 @Controller('bookings')
 @UseFilters(BookingErrorFilter)
 export class BookingsController {
@@ -54,10 +56,12 @@ export class BookingsController {
     @Body({ schema: createBookingSchema }) body: CreateBookingDto,
     @RequestHeaders({ schema: bookingHeadersSchema })
     headers: BookingHeadersDto,
+    @CurrentUser('id') userId: string,
     @Res({ passthrough: true }) response: NodeResponse,
   ): Promise<BookingResponseDto> {
     const { booking, created } = await this.bookings.create({
       ...body,
+      userId,
       idempotencyKey: headers['idempotency-key'],
     });
     if (!created) response.status(HttpStatus.OK);
@@ -68,16 +72,18 @@ export class BookingsController {
   @SerializeOptions({ schema: bookingResponseSchema })
   async read(
     @Param({ schema: idParamsSchema }) { id }: IdParamsDto,
+    @CurrentUser('id') userId: string,
   ): Promise<BookingResponseDto> {
-    return this.reads.find(id);
+    return this.reads.find(id, userId);
   }
 
   @Get(':id/history')
   @SerializeOptions({ schema: bookingHistoryResponseSchema })
   async readHistory(
     @Param({ schema: idParamsSchema }) { id }: IdParamsDto,
+    @CurrentUser('id') userId: string,
   ): Promise<BookingHistoryResponseDto> {
-    return { bookingId: id, events: await this.reads.findHistory(id) };
+    return { bookingId: id, events: await this.reads.findHistory(id, userId) };
   }
 
   /** Answers 201 for a new payment, and 200 for one that is already open. */
@@ -85,9 +91,10 @@ export class BookingsController {
   @SerializeOptions({ schema: paymentResponseSchema })
   async startPayment(
     @Param({ schema: idParamsSchema }) { id }: IdParamsDto,
+    @CurrentUser('id') userId: string,
     @Res({ passthrough: true }) response: NodeResponse,
   ): Promise<PaymentResponseDto> {
-    const { payment, created } = await this.lifecycle.startPayment(id);
+    const { payment, created } = await this.lifecycle.startPayment(id, userId);
     if (!created) response.status(HttpStatus.OK);
     return payment;
   }
@@ -97,8 +104,9 @@ export class BookingsController {
   @SerializeOptions({ schema: bookingResponseSchema })
   async confirm(
     @Param({ schema: idParamsSchema }) { id }: IdParamsDto,
+    @CurrentUser('id') userId: string,
   ): Promise<BookingResponseDto> {
-    return this.lifecycle.confirm(id);
+    return this.lifecycle.confirm(id, userId);
   }
 
   @Post(':id/cancel')
@@ -106,7 +114,8 @@ export class BookingsController {
   @SerializeOptions({ schema: bookingResponseSchema })
   async cancel(
     @Param({ schema: idParamsSchema }) { id }: IdParamsDto,
+    @CurrentUser('id') userId: string,
   ): Promise<BookingResponseDto> {
-    return this.lifecycle.cancel(id);
+    return this.lifecycle.cancel(id, userId);
   }
 }
