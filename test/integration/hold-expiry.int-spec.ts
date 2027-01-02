@@ -176,6 +176,47 @@ describe('Hold expiry', () => {
     expect(await events()).toHaveLength(1);
   });
 
+  it('records the events of many holds in the order they expired, in the same transaction', async () => {
+    const resourceId = await createResource();
+    const ids = await addBookings(resourceId, '-1 minute', { count: 50 });
+    const { prisma, expiry } = instances[0]!;
+    const transactions = new ResourceTransactionService(prisma);
+
+    const undone = transactions.run(resourceId, async (tx) => {
+      await expiry.expire(tx, ids, new Date());
+      throw new Error('undo');
+    });
+    await expect(undone).rejects.toThrow('undo');
+    expect(await countPending()).toBe(50);
+    expect(await events()).toEqual([]);
+
+    const expired = await transactions.run(resourceId, (tx) =>
+      expiry.expire(tx, ids, new Date()),
+    );
+
+    expect(expired).toHaveLength(50);
+    const { rows } = await db.query(
+      `SELECT resource_id, aggregate_type, aggregate_id, event_type, payload
+       FROM outbox_event ORDER BY sequence`,
+    );
+    expect(rows).toEqual(
+      expired.map(({ id, startsAt, endsAt, expiresAt }) => ({
+        resource_id: resourceId,
+        aggregate_type: 'booking',
+        aggregate_id: id,
+        event_type: 'booking.expired',
+        payload: {
+          bookingId: id,
+          resourceId,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+          status: 'EXPIRED',
+          expiresAt: expiresAt!.toISOString(),
+        },
+      })),
+    );
+  });
+
   it('records one event for each hold when several instances run together', async () => {
     const ids: string[] = [];
     for (let i = 0; i < 10; i++) {

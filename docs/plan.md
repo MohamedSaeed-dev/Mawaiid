@@ -240,11 +240,14 @@ Two scheduled jobs: one marks expired holds (F7), and one reconciles payments.
    migration fills from the payments that exist. In memory it forgets them after a
    restart, and a second instance never knows them.
 
-**Build order**, one pull request each:
+**Build order**, one pull request each. Before part 2, a pull request of its own gives the
+five existing tables plural names.
 
 1. Expired holds (built).
 2. The mock gateway's table.
 3. Payment checks: the new columns, claiming, and a read that always asks the gateway.
+   `@@index([bookingId])` is written in the `Payment` model too. Prisma already created
+   that index with the foreign key, so the line makes it visible and changes no table.
 4. Money that is owed: the reconciliation job, with growing delays and decision 4.
 5. Paid holds (decision 2), the daily check (decision 1) and the alerts.
 6. A test of the whole path, and the remaining documents.
