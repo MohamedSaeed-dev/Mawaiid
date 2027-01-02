@@ -7,9 +7,12 @@ export const AUTHENTICATION_OPTIONS = {
   // The strength OWASP lists as equal to the package's default. It needs 16 MiB
   // for each password instead of 128.
   password: { logN: 14, r: 8, p: 5 },
-  // No request needs a sign-in yet, because there is no way to sign in.
-  globalGuard: false,
+  // Every request needs a signed-in user, unless it is marked with @Public().
+  globalGuard: true,
 } as const satisfies AuthenticationModuleForRootOptions;
+
+/** What a 401 says about a token that is unknown or has ended (RFC 6750). */
+export const INVALID_TOKEN_CHALLENGE = 'Bearer error="invalid_token"';
 
 /** How many ended sessions one statement deletes. */
 export const SESSION_CLEANUP_BATCH_SIZE = 1000;

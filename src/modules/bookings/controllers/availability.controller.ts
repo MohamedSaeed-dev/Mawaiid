@@ -1,3 +1,4 @@
+import { Public } from '@nestjs/authentication';
 import {
   Controller,
   Get,
@@ -24,7 +25,9 @@ import { BookingReadsService } from '../services/booking-reads.service';
 export class AvailabilityController {
   constructor(private readonly reads: BookingReadsService) {}
 
+  /** Open to everyone, because it never shows who booked. */
   @Get()
+  @Public()
   @SerializeOptions({ schema: availabilityResponseSchema })
   async read(
     @Param({ schema: idParamsSchema }) { id }: IdParamsDto,

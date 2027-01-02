@@ -20,11 +20,13 @@ import { ResourcesService } from '../../src/modules/resources/services/resources
 import { testDatabaseUrl } from './database';
 import { testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
+import { signInAs } from './sign-in';
 
 describe('HTTP endpoints', () => {
   let app: NestNodeApplication;
   let prisma: PrismaService;
   let resourceId: string;
+  let signedIn: { authorization: string };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -38,6 +40,7 @@ describe('HTTP endpoints', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
+    signedIn = (await signInAs(app, 'CUSTOMER')).headers;
   });
 
   afterEach(() => {
@@ -57,9 +60,16 @@ describe('HTTP endpoints', () => {
     url: string,
     payload: object,
     headers: Record<string, string> = {},
-  ) => app.inject({ method: 'POST', url, payload, headers });
+  ) =>
+    app.inject({
+      method: 'POST',
+      url,
+      payload,
+      headers: { ...signedIn, ...headers },
+    });
 
-  const get = (url: string) => app.inject({ method: 'GET', url });
+  const get = (url: string) =>
+    app.inject({ method: 'GET', url, headers: signedIn });
 
   const book = (change: object = {}, key: string = randomUUID()) =>
     post(
@@ -368,7 +378,11 @@ describe('HTTP endpoints', () => {
       const id = await holdAndPay();
       // Without a body, because the request needs none.
       const confirm = () =>
-        app.inject({ method: 'POST', url: `/bookings/${id}/confirm` });
+        app.inject({
+          method: 'POST',
+          url: `/bookings/${id}/confirm`,
+          headers: signedIn,
+        });
       const first = await confirm();
       expect(first.statusCode).toBe(200);
       expect(first.json().data).toMatchObject({
@@ -448,6 +462,7 @@ describe('HTTP endpoints', () => {
       const response = await app.inject({
         method,
         url: `/bookings/${id}${path}`,
+        headers: signedIn,
       });
       expect(response.statusCode).toBe(404);
       expect(notFoundSchema.parse(response.json()).error.details).toEqual({
@@ -457,7 +472,11 @@ describe('HTTP endpoints', () => {
     });
 
     it('answers 400 for an id that is not a UUID', async () => {
-      const response = await app.inject({ method, url: `/bookings/42${path}` });
+      const response = await app.inject({
+        method,
+        url: `/bookings/42${path}`,
+        headers: signedIn,
+      });
       expect(response.statusCode).toBe(400);
       expect(badRequestSchema.parse(response.json()).error.details).toEqual({
         fields: [{ field: 'id', message: expect.any(String) }],

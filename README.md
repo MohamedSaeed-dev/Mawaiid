@@ -74,7 +74,9 @@ event streaming and the transactional Outbox pattern.
     saved is logged and skipped.
   - The application starts and takes bookings while Kafka is down.
   - `BOOKING_HISTORY_CONSUMER=off` stops an instance from reading events.
-- Accounts and sessions, which no request uses yet, so nobody can sign up or sign in.
+- Accounts and sessions. Anyone can sign up, and every request except sign-up, sign-in and
+  availability needs a signed-in user. Bookings have no owner yet, so a signed-in user can
+  still see and change every booking, and create resources.
   - Passwords are hashed with scrypt. Only the hash of a session's token is saved.
   - A session ends after a day, and after 8 hours without use.
 - A PostgreSQL schema for accounts, sessions, resources, bookings, payments, outbox events
@@ -109,6 +111,23 @@ The application does not use Redis yet.
 
 Requests and responses are JSON. Times are ISO 8601 with a UTC offset.
 
+Sign up once, then sign in to get a token. Both requests take the same body. A password
+has 15 to 128 characters:
+
+```json
+{ "email": "sara@example.com", "password": "correct horse battery" }
+```
+
+| Request | What it does |
+| --- | --- |
+| `POST /auth/sign-up` | Creates a customer account |
+| `POST /auth/sign-in` | Returns a `token`, and in `expiresAt` the time it ends at the latest |
+| `POST /auth/sign-out` | Ends the token that was used, and no other |
+| `GET /auth/me` | Returns the account's `id`, `email` and `role` |
+
+Send the token with every other request, as `Authorization: Bearer <token>`. Only
+`GET /resources/:id/availability` works without one.
+
 `POST /resources` takes a `name`, the price of one booking and its currency, and
 answers 201 with the new resource. The price is in the currency's smallest unit, so
 `10000` is 100.00 SAR. It is the same for a booking of any length.
@@ -122,6 +141,7 @@ booking. To retry a request, send it again with the same key.
 
 ```http
 POST /bookings
+Authorization: Bearer <token>
 Content-Type: application/json
 Idempotency-Key: 3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90
 
@@ -232,15 +252,18 @@ A failed one carries `error`, and each `error.code` has its own `details`:
 
 | Status | When | `error.code` | `error.details` |
 | --- | --- | --- | --- |
-| 201 | The resource, booking or payment was created | | |
+| 201 | The account, resource, booking or payment was created | | |
 | 200 | Any other success. A repeated booking or payment request returns the original in its current state | | |
 | 400 | The input is invalid, the start is not in the future, the booking is longer than 24 hours, or the window is longer than 31 days | `INVALID_REQUEST` | `fields`: a list of `field` and `message` |
+| 401 | The token is missing, unknown or has ended. The `WWW-Authenticate` header says that a token is needed | `SIGN_IN_REQUIRED` | `null` |
+| 401 | The email address or the password is wrong. The answer does not say which | `SIGN_IN_FAILED` | `null` |
 | 404 | The resource, booking or route does not exist | `NOT_FOUND` | `type` (`resource`, `booking` or `route`) and `id` |
 | 409 | The time is taken | `TIME_TAKEN` | `resourceId`, `startsAt` and `endsAt` |
 | 409 | The hold was not paid in time | `HOLD_EXPIRED` | `bookingId` and `expiresAt` |
 | 409 | A cancelled booking cannot be paid for or confirmed | `BOOKING_CANCELLED` | `bookingId` |
 | 409 | A confirmed booking that has started cannot be cancelled | `BOOKING_STARTED` | `bookingId` and `startsAt` |
 | 409 | The booking is not paid, or its payment failed | `PAYMENT_NOT_COMPLETED` | `bookingId` and `paymentStatus`, which is `null` if no payment was started |
+| 409 | The email address already has an account | `EMAIL_TAKEN` | `null` |
 | 422 | The key was already used for a different request | `IDEMPOTENCY_KEY_REUSED` | `idempotencyKey` |
 | 500 | Something unexpected failed. The cause is only logged | `INTERNAL_ERROR` | `null` |
 | 503 | The resource is busy, or the payment gateway cannot be reached | `BUSY` | `retryAfterSeconds`, also in the `Retry-After` header |
@@ -252,6 +275,7 @@ Any other refusal, such as 413 for a body that is too large, has the code
 
 | Folder | Contents |
 | --- | --- |
+| `src/core/auth` | The check on every request, sessions and their tokens |
 | `src/core/database` | Everything about Prisma: module, service, one schema file per model, migrations |
 | `src/core/secrets` | Reads and checks the environment settings |
 | `src/modules` | The business modules |
