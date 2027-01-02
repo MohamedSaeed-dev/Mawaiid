@@ -54,3 +54,6 @@ export const BOOKING_HISTORY_GROUP_ID = 'booking-history';
 
 /** When a client should try again after a 503 answer. */
 export const RETRY_AFTER_SECONDS = 3;
+
+/** How long the payment of a confirmed booking waits for its next check. */
+export const DAILY_CHECK_MS = 24 * 60 * 60 * 1000;
