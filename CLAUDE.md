@@ -105,6 +105,10 @@ Things to know:
   `tests/` folder of the payments module.
 - The `mock_payments` table stands for another company's system. Only
   `MockPaymentGateway` uses it. Other code asks the gateway.
+- Everything that changes a booking's status calls `PaymentChecksService.checkSoon` in the
+  same transaction, so that money it leaves owed is found.
+- `readStatus` trusts a saved payment that is already paid. `askStatus` always asks the
+  gateway.
 - `PAYMENT_GATEWAY` chooses the gateway for new payments. A saved payment stays with
   the gateway where it started.
 
