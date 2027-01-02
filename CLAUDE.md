@@ -97,8 +97,11 @@ Things to know:
 
 - Other modules use only the `PaymentGateway` interface. They never see a gateway's
   own statuses, errors or data.
-- Never call a gateway while a resource is locked. Save first what is owed, so that
-  repeating the request finishes a call that failed.
+- Never call a gateway while a resource or a payment row is locked. Save first what is
+  owed, so that repeating the request or the reconciliation job finishes a call that
+  failed.
+- Once a payment exists, change its next check only through `PaymentChecksService`. It keeps
+  an earlier check that was set while the gateway was asked.
 - `RELEASED`, `REFUNDED` and `FAILED` are final. Change a payment's status only through
   `PaymentsService.saveStatus`.
 - `PaymentsService.giveBack` throws when the gateway refuses or is unavailable. A request
@@ -139,6 +142,12 @@ Things to know:
 - Give each job `waitForCompletion: true`, so that its runs never overlap in one instance.
 - Every instance of the application runs every job, so the work itself must be safe with
   several instances.
+- A job that changes bookings or payments has an on/off setting. `readSecrets` turns it on
+  by default. The `Secrets` constructor leaves it off, so that a test must ask for it.
+  Turn it off in `listening-address.int-spec.ts` too, because that test reads the real
+  settings.
+- `whole-path.int-spec.ts` runs every registered job in two instances. Turn a new job's
+  setting on there.
 
 ## HTTP
 

@@ -1,8 +1,8 @@
 # Plan after Step 2
 
 **Built so far:** the workflow of F1, F2, the local connections rule, Step 3 (F8 and
-F3) and Step 4 (F4). This file schedules the work that comes after Step 2 (booking
-creation). `README.md` describes what exists.
+F3), Step 4 (F4) and Step 5 (F7 and payment reconciliation). This file schedules the
+work that comes after Step 2 (booking creation). `README.md` describes what exists.
 
 Mohamed's review of Steps 1 and 2 on 1 January 2027 produced eight findings. They
 keep their numbers here, F1 to F8. The reasons are from that review. The notes on
@@ -26,7 +26,7 @@ already gave on 1 January 2027:
 | Step 3 | F3. Complete the booking lifecycle (built) | **Yes: Step 2 locking code and error answers** |
 | Step 4 | F4. Outbox publisher, safe with several instances, with retention (built) | **Yes: Step 1 outbox table** |
 | Step 5 | F7. Background job: mark expired holds (built) | No: completes the approved option C |
-| Step 5, required before Step 8 | Background job: payment reconciliation | Small: two payment columns, and the Step 3 promise about confirming |
+| Step 5, required before Step 8 | Background job: payment reconciliation (built) | Small: two payment columns, and the Step 3 promise about confirming |
 | Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
 | Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
 | After Step 7 | Monitoring | Small: answers without the envelope, and a request id in the outbox table |
@@ -125,9 +125,11 @@ any money and must say so.
   1. The amount is reserved first and collected after the booking is confirmed. A
      customer who pays too late is never charged.
   2. If collecting fails for a moment, the booking stays and a repeated confirmation
-     tries again. If the gateway refuses for good, the booking is cancelled.
+     tries again. If the gateway refuses for good, the booking is cancelled. Since Step 5,
+     a job tries again too, and a booking that has started stays, with an alert.
   3. Paying takes two requests, start a payment and confirm. The server asks the
-     gateway whether the money is there.
+     gateway whether the money is there. Since Step 5, a job confirms a paid hold if the
+     client does not.
   4. The price is fixed for each booking and saved on the resource.
   5. Holds can be cancelled, and confirmed bookings until they start, with a full
      refund.
@@ -216,7 +218,8 @@ any money and must say so.
 
 ## Step 5: background job
 
-Two scheduled jobs: one marks expired holds (F7), and one reconciles payments.
+**Built:** two scheduled jobs. One marks expired holds (F7), and one reconciles payments.
+`README.md` describes them.
 
 **Decided** on 2 January 2027:
 
@@ -259,7 +262,8 @@ five existing tables plural names (built).
      repeats once a day until the payment is final.
    - After a mismatch the job confirms and collects nothing. It still tries to return the
      money of a booking that has ended, once a day if the gateway refuses.
-6. A test of the whole path, and the remaining documents.
+6. A test of the whole path, and the remaining documents (built). Two instances run every
+   job with Kafka, and the client sends only HTTP requests.
 
 ### F7. Mark expired holds
 
@@ -281,20 +285,28 @@ five existing tables plural names (built).
 
 ### Payment reconciliation
 
-- **Work:**
-  1. Go through the payments whose status is not final.
-  2. Ask each payment's own gateway for its status, and save the answer through the
-     guarded `PaymentsService.saveStatus`.
-  3. Finish what is still owed through the existing lifecycle paths: collect the
-     payment of a confirmed booking that was never collected, and return money held
-     for an expired or cancelled booking.
-  4. Log an alert for a mismatch it cannot fix. It never decides one itself.
-- **Reason:** Step 3 finishes an interrupted gateway call only when the client repeats
-  the request. If nobody does, money stays uncollected or is never returned.
+- **Built:** a job asks each payment's own gateway for its status when a check is due.
+  It confirms paid holds, collects the money of confirmed bookings, and returns the
+  money of bookings that have ended.
+- **Reason:** Step 3 finished an interrupted gateway call only when the client repeated
+  the request. If nobody did, money stayed uncollected or was never returned.
 - **Design change:** two columns in the payment table (decision 5), and decision 2
   changes the Step 3 promise.
 - **Why here:** it is required before Step 8 handles real money.
-- **Note:** the gateway is asked while no resource is locked, as in Step 3.
+- **Rules for later steps:**
+  - Ask a gateway only while neither the resource nor the payment row is locked.
+  - Everything that changes a booking's status sets the next check of its payments in the
+    same transaction.
+  - A mismatch that the job cannot fix is an alert. The job never decides one itself.
+- **Known limits:**
+  - An alert is only a line in the log. Monitoring sends it to someone.
+  - There is no tool for settling an alert. Until one is planned, it means changing the
+    database directly.
+  - A payment made more than 7 days after its booking ended is not noticed by itself.
+    A repeated confirmation or cancellation still finds it.
+  - A hold paid in its last minute can expire before the job sees the payment. The money
+    is then returned.
+  - With a hold of only a minute or two, the job is often too late to confirm it.
 
 ## Deployment gate
 
@@ -393,7 +405,8 @@ five existing tables plural names (built).
   - Where Grafana and its stores run: on the same server, which uses its memory and
     fails with it, or as a hosted service, which needs an account. The server is small
     and will also run PostgreSQL, Redis and Kafka, so memory is measured first.
-  - Which problems send an alert, and how it reaches Mohamed.
+  - Which problems send an alert, and how it reaches Mohamed. The payment alerts from
+    Step 5 are errors in the log until then.
 
 ## Load test
 
@@ -494,7 +507,8 @@ five existing tables plural names (built).
     days. A hold lasts minutes, so this matters only if collecting or releasing fails.
 - **Decisions:**
   - How customers pay: which payment methods, and which Moyasar form or page.
-  - Whether the reconciliation interval from Step 5 suits Moyasar.
+  - Whether the check times from Step 5 suit Moyasar, and whether 7 days is long enough
+    to look for a late payment.
 - **Sources**, read on 1 January 2027 and to be checked again when the step is planned:
   [payment operations](https://docs.moyasar.com/guides/payment-operations) and
   [webhooks](https://docs.moyasar.com/api/other/webhooks/webhook-reference).
