@@ -532,6 +532,13 @@
                   "kind": "scalar"
                 }
               },
+              "checkAttempts": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -571,6 +578,16 @@
                 "type": {
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
+                }
+              },
+              "nextCheckAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "status": {
@@ -623,6 +640,9 @@
                 "bookingId": {
                   "column": "booking_id"
                 },
+                "checkAttempts": {
+                  "column": "check_attempts"
+                },
                 "createdAt": {
                   "column": "created_at"
                 },
@@ -637,6 +657,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "nextCheckAt": {
+                  "column": "next_check_at"
                 },
                 "status": {
                   "column": "status"
@@ -1184,6 +1207,15 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "check_attempts": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
                 "created_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -1222,6 +1254,14 @@
                     "kind": "function"
                   },
                   "nullable": false
+                },
+                "next_check_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "status": {
                   "codecId": "pg/text@1",
@@ -1274,6 +1314,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "next_check_at"
+                  ],
+                  "name": "payment_next_check_99da4319",
+                  "prefix": "payment_next_check",
+                  "unique": false,
+                  "where": "(status IN ('PENDING', 'RESERVED', 'COLLECTED'))"
+                },
                 {
                   "columns": [
                     "booking_id"
@@ -1400,7 +1449,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "eb304915255bd9dcbbb05eabbdc06a84d8715e8afd0abbdae27a3328330e6209"
+    "storageHash": "3adbc84b3f36c6c3c2d119b9ab5e8581304619894ae2907dee95b310d53d8823"
   },
   "execution": {
     "executionHash": "fbed91210af20e289b9a59fc2bb4c17a25185965d6a526b8029ebe2fd2f99b68",

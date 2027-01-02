@@ -3,6 +3,7 @@ import { databaseTime } from '../../../core/database/database-time';
 import { PrismaService } from '../../../core/database/services/prisma.service';
 import type { PrismaTransaction } from '../../../core/database/types/prisma-transaction.type';
 import { Secrets } from '../../../core/secrets/secrets';
+import { PaymentChecksService } from '../../payments/services/payment-checks.service';
 import {
   EXPIRY_RUN_LIMIT_MS,
   MAX_EXPIRED_HOLDS,
@@ -24,11 +25,13 @@ export class HoldExpiryService implements OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly transactions: ResourceTransactionService,
     private readonly events: BookingEventsService,
+    private readonly paymentChecks: PaymentChecksService,
   ) {}
 
   /**
    * Expires those of the bookings that are still lapsed holds, and returns
-   * them. Call it while their resource is locked, with the time read after the
+   * them. Their payments are checked soon, because money may have to go back.
+   * Call it while their resource is locked, with the time read after the
    * lock.
    */
   async expire(
@@ -42,6 +45,11 @@ export class HoldExpiryService implements OnModuleDestroy {
       .where((booking) => booking.expiresAt.lte(now))
       .updateAll({ status: 'EXPIRED' });
     await this.events.record(tx, BookingEventType.Expired, expired);
+    await this.paymentChecks.checkSoon(
+      expired.map(({ id }) => id),
+      now,
+      tx.orm,
+    );
     return expired;
   }
 

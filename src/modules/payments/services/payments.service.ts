@@ -6,8 +6,15 @@ import {
   PaymentGatewayError,
   PaymentRefusedError,
 } from '../errors/payment.errors';
+import { PaymentMismatch } from '../enums/payment-mismatch.enum';
 import type { PaymentRequest } from '../interfaces/payment-request.interface';
-import { isOpen, isPaid } from '../rules/payment-rules';
+import {
+  canFollow,
+  firstCheckAt,
+  isOpen,
+  isPaid,
+} from '../rules/payment-rules';
+import type { GatewayAnswer } from '../types/gateway-answer.type';
 import type { PaymentStatus } from '../types/payment-status.type';
 import type { Payment } from '../types/payment.type';
 import { PaymentGatewaysService } from './payment-gateways.service';
@@ -38,10 +45,15 @@ export class PaymentsService {
   }
 
   /** Saves a payment that has not started at the gateway yet. */
-  async create(request: PaymentRequest, orm: PrismaOrm): Promise<Payment> {
+  async create(
+    request: PaymentRequest,
+    now: Date,
+    orm: PrismaOrm,
+  ): Promise<Payment> {
     return orm.public.Payment.create({
       ...request,
       gateway: this.gateways.current.name,
+      nextCheckAt: firstCheckAt(now),
     });
   }
 
@@ -100,6 +112,37 @@ export class PaymentsService {
       if (!(error instanceof PaymentRefusedError)) throw error;
       this.log.error(error);
       return 'FAILED';
+    }
+  }
+
+  /**
+   * Asks the gateway about any payment that started there, also one that is
+   * paid already. Saves nothing.
+   *
+   * A paid payment that the gateway does not recognise never reads as FAILED,
+   * which is final and would hide the customer's money.
+   */
+  async askStatus(payment: Payment): Promise<GatewayAnswer> {
+    const { gatewayPaymentId, status } = payment;
+    if (status === 'PENDING' || !gatewayPaymentId) {
+      return { kind: 'status', status: await this.readStatus(payment) };
+    }
+    try {
+      const found = await this.gateways
+        .named(payment.gateway)
+        .read(gatewayPaymentId);
+      if (
+        found.amountMinor !== payment.amountMinor ||
+        found.currency !== payment.currency
+      ) {
+        return { kind: 'mismatch', reason: PaymentMismatch.OtherAmount };
+      }
+      return canFollow(found.status, status)
+        ? { kind: 'status', status: found.status }
+        : { kind: 'mismatch', reason: PaymentMismatch.OtherStatus };
+    } catch (error) {
+      if (!(error instanceof PaymentRefusedError)) throw error;
+      return { kind: 'mismatch', reason: PaymentMismatch.UnknownPayment };
     }
   }
 

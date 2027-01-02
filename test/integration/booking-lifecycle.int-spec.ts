@@ -506,6 +506,77 @@ describe('BookingLifecycleService', () => {
     });
   });
 
+  describe('the next check of a payment', () => {
+    /** Pretends that the payment was checked before, and is not due for long. */
+    const postpone = (bookingId: string) =>
+      db.query(
+        `UPDATE payments SET next_check_at = now() + interval '1 day',
+           check_attempts = 3 WHERE booking_id = $1`,
+        [bookingId],
+      );
+
+    const nextCheckOf = async (bookingId: string) => {
+      const { rows } = await db.query<{ seconds: number; attempts: number }>(
+        `SELECT extract(epoch FROM next_check_at - clock_timestamp())::float8
+           AS seconds, check_attempts AS attempts
+         FROM payments WHERE booking_id = $1 ORDER BY id DESC LIMIT 1`,
+        [bookingId],
+      );
+      return rows[0]!;
+    };
+
+    const expectSoon = async (bookingId: string) => {
+      const { seconds, attempts } = await nextCheckOf(bookingId);
+      expect(seconds).toBeGreaterThan(30);
+      expect(seconds).toBeLessThanOrEqual(60);
+      expect(attempts).toBe(0);
+    };
+
+    it('is one minute after the payment is created', async () => {
+      await expectSoon(await bookAndPay());
+    });
+
+    it('is one minute after a confirmation that could not collect', async () => {
+      const id = await bookAndPay();
+      await postpone(id);
+      jest.spyOn(gateway, 'collect').mockRejectedValueOnce(unavailable());
+      await lifecycle.confirm(id);
+      await expectSoon(id);
+    });
+
+    it('is one minute after a cancellation that could not refund', async () => {
+      const id = await bookAndConfirm();
+      await postpone(id);
+      jest.spyOn(gateway, 'giveBack').mockRejectedValueOnce(unavailable());
+      await lifecycle.cancel(id);
+      await expectSoon(id);
+    });
+
+    it('is one minute after a new booking expires the hold', async () => {
+      const id = await bookAndPay();
+      await postpone(id);
+      await letHoldLapse(id);
+      await book();
+      expect((await savedBooking(id)).status).toBe('EXPIRED');
+      await expectSoon(id);
+    });
+
+    it('stays as it was when the booking does not change', async () => {
+      const id = await bookAndPay();
+      await postpone(id);
+      jest
+        .spyOn(moduleRef.get(OutboxService, { strict: false }), 'record')
+        .mockRejectedValueOnce(new Error('outbox failed'));
+      await expect(lifecycle.confirm(id)).rejects.toThrow('outbox failed');
+      expect(await nextCheckOf(id)).toMatchObject({ attempts: 3 });
+
+      await lifecycle.confirm(id);
+      await postpone(id);
+      await lifecycle.confirm(id);
+      expect(await nextCheckOf(id)).toMatchObject({ attempts: 3 });
+    });
+  });
+
   describe('races', () => {
     it.each(['confirms', 'books'] as const)(
       'gives the time of an expired hold to the new booking when the late customer %s first',

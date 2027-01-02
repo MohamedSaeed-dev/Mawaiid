@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { PrismaService } from '../../../core/database/services/prisma.service';
 import { Secrets } from '../../../core/secrets/secrets';
 import { OutboxService } from '../../outbox/services/outbox.service';
+import { PaymentChecksService } from '../../payments/services/payment-checks.service';
 import { EXPIRY_RUN_LIMIT_MS } from '../constants/booking.constants';
 import { BookingBusyError } from '../errors/booking.errors';
 import { BookingEventsService } from '../services/booking-events.service';
@@ -28,6 +29,7 @@ describe('HoldExpiryService', () => {
       raw: { sql },
       orm: { public: { Booking: query } },
     };
+    const prisma = { client } as unknown as PrismaService;
     return new HoldExpiryService(
       new Secrets(
         3000,
@@ -39,9 +41,10 @@ describe('HoldExpiryService', () => {
         false,
         holdExpiry,
       ),
-      { client } as unknown as PrismaService,
+      prisma,
       { run } as unknown as ResourceTransactionService,
       new BookingEventsService(new OutboxService()),
+      new PaymentChecksService(prisma),
     );
   };
 
