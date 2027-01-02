@@ -255,6 +255,33 @@ describe('Payment reconciliation', () => {
     });
   });
 
+  it.each(['startPayment', 'confirm', 'cancel'] as const)(
+    'returns a late payment that %s finds after the checks have stopped',
+    async (request) => {
+      const id = await bookAndPay();
+      const gatewayId = await gatewayIdOf(id);
+      await gateway.simulate(gatewayId, 'PENDING');
+      await lifecycle.cancel(id);
+      await db.query('UPDATE payments SET next_check_at = NULL');
+      await gateway.simulate(gatewayId, 'RESERVED');
+
+      const giveBack = jest
+        .spyOn(gateway, 'giveBack')
+        .mockRejectedValue(unavailable());
+      // Two of the three refuse the request, because the booking has ended.
+      await lifecycle[request](id).catch(() => undefined);
+      await expectNextCheckIn(id, MINUTE);
+
+      giveBack.mockRestore();
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'CANCELLED',
+        saved: 'RELEASED',
+        at_gateway: 'RELEASED',
+      });
+    },
+  );
+
   it.each(['unavailable', 'refusing'])(
     'keeps trying to return money, with growing delays, while the gateway is %s',
     async (kind) => {
