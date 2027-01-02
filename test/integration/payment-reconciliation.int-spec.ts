@@ -658,6 +658,23 @@ describe('Payment reconciliation', () => {
       expect(alerts()).toEqual([]);
     });
 
+    it('leaves a refund to the next check when the payment changes meanwhile', async () => {
+      const id = await confirmWithoutCollecting();
+      const read = gateway.read.bind(gateway);
+      jest.spyOn(gateway, 'read').mockImplementationOnce(async (payment) => {
+        await lifecycle.confirm(id);
+        await gateway.simulate(payment, 'REFUNDED');
+        return read(payment);
+      });
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({ saved: 'COLLECTED' });
+      expect(alerts()).toEqual([]);
+
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({ saved: 'REFUNDED' });
+      expect(alerts()).toHaveLength(1);
+    });
+
     it('still returns the money of a booking that has ended', async () => {
       const id = await confirmed();
       await db.query(change.amount);

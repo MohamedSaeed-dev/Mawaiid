@@ -125,10 +125,11 @@ export class PaymentReconciliationService implements OnModuleDestroy {
     }
     if (booking.status === 'CONFIRMED') {
       if (answer.status === 'REFUNDED') {
-        // Logged first: a final payment is not checked again, so after a crash
-        // in between nobody would hear of it.
-        await this.alert(booking, payment, REFUNDED_OUTSIDE);
-        await this.payments.saveStatus(payment.id, answer.status);
+        // Saved only once it is logged: a final payment is not checked again, so
+        // otherwise nobody might hear of it. If not now, the next check does it.
+        if (await this.alert(booking, payment, REFUNDED_OUTSIDE)) {
+          await this.payments.saveStatus(payment.id, answer.status);
+        }
         return false;
       }
       if (answer.status === 'RELEASED' || answer.status === 'FAILED') {
