@@ -125,7 +125,8 @@ any money and must say so.
   1. The amount is reserved first and collected after the booking is confirmed. A
      customer who pays too late is never charged.
   2. If collecting fails for a moment, the booking stays and a repeated confirmation
-     tries again. If the gateway refuses for good, the booking is cancelled.
+     tries again. If the gateway refuses for good, the booking is cancelled. Since Step 5,
+     a job tries again too, and a booking that has started stays, with an alert.
   3. Paying takes two requests, start a payment and confirm. The server asks the
      gateway whether the money is there. Since Step 5, a job confirms a paid hold if the
      client does not.
