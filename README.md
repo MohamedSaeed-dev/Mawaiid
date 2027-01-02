@@ -70,7 +70,9 @@ event streaming and the transactional Outbox pattern.
   Integration tests cover it.
 - A scheduled-jobs module that decides when recurring work runs. One job starts
   the publisher every second, one marks expired holds every minute, and one collects and
-  returns money that is owed every minute. Another cleans up the outbox at the start of every hour: it deletes events 7 days after they were published, and never an unpublished event.
+  returns money that is owed every minute. Another cleans up the outbox at the start of
+  every hour: it deletes events 7 days after they were published, and never an
+  unpublished event.
 - A check at startup. The application refuses to start if the database is missing the
   overlap constraint or the constraint that keeps idempotency keys unique.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.
