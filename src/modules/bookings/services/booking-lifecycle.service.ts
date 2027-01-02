@@ -64,6 +64,7 @@ export class BookingLifecycleService {
         const { booking, now } = await this.reload(tx, bookingId);
         if (known) await this.savePayment(tx, known);
         const latest = await this.payments.findLatest(bookingId, tx.orm);
+        await this.checkIfEnded(tx, booking, latest, now);
         if (booking.status !== 'PENDING' || (latest && isOpen(latest.status))) {
           return { booking, payment: latest, created: false };
         }
@@ -93,6 +94,7 @@ export class BookingLifecycleService {
       async (tx) => {
         const { booking, now } = await this.reload(tx, bookingId);
         const payment = known && (await this.savePayment(tx, known));
+        await this.checkIfEnded(tx, booking, payment, now);
         if (
           booking.status !== 'PENDING' ||
           !payment ||
@@ -130,6 +132,7 @@ export class BookingLifecycleService {
       async (tx) => {
         const { booking, now } = await this.reload(tx, bookingId);
         const payment = await this.payments.findLatest(bookingId, tx.orm);
+        await this.checkIfEnded(tx, booking, payment, now);
         if (booking.status === 'CONFIRMED' && booking.startsAt <= now) {
           throw new BookingStartedError(booking);
         }
@@ -265,6 +268,22 @@ export class BookingLifecycleService {
     await this.events.record(tx, eventTypes[status], [changed!]);
     await this.paymentChecks.checkSoon([id], now, tx.orm);
     return changed!;
+  }
+
+  /**
+   * A request can find money on a booking that ended long ago, when its payment
+   * is no longer checked. Returning it can fail, so it is checked soon again.
+   */
+  private async checkIfEnded(
+    tx: PrismaTransaction,
+    { id, status }: Booking,
+    payment: Payment | null,
+    now: Date,
+  ): Promise<void> {
+    const hasEnded = status === 'CANCELLED' || status === 'EXPIRED';
+    if (hasEnded && payment && isOpen(payment.status)) {
+      await this.paymentChecks.checkSoon([id], now, tx.orm);
+    }
   }
 
   private async createPayment(

@@ -111,7 +111,8 @@ Things to know:
 - The `mock_payments` table stands for another company's system. Only
   `MockPaymentGateway` uses it. Other code asks the gateway.
 - Everything that changes a booking's status calls `PaymentChecksService.checkSoon` in the
-  same transaction, so that money it leaves owed is found.
+  same transaction, so that money it leaves owed is found. So does a request that finds an
+  open payment on a booking that has already ended.
 - `readStatus` trusts a saved payment that is already paid. `askStatus` always asks the
   gateway.
 - `PAYMENT_GATEWAY` chooses the gateway for new payments. A saved payment stays with
