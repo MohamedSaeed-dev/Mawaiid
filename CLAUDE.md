@@ -76,6 +76,21 @@ Things to know:
 - Two simultaneous bookings can fail with a deadlock (`40P01`) as well as an
   overlap (`23P01`).
 
+## Performance
+
+- Never run a query for each row of a result (the N+1 problem). Read related rows with
+  one query, and write many rows with one statement, such as `createAll` or `updateAll`.
+- A loop may use the database or an outside service for each item only when each item
+  needs its own lock, transaction or call. Limit how many it handles, and say why in a
+  comment.
+- Filter, sort and limit in the database, not in code. Limit every query whose result
+  can grow without bound, and select only the columns you need when reading many rows.
+- A query on a table that grows needs an index that fits it. Check it with
+  `EXPLAIN ANALYZE` on many rows before asking for a review.
+- Keep a resource locked as briefly as possible, because its other bookings wait.
+- Measure before making code more complicated for speed, and give the numbers in the
+  pull request.
+
 ## Payments
 
 - Other modules use only the `PaymentGateway` interface. They never see a gateway's

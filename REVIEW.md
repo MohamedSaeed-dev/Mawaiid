@@ -41,6 +41,16 @@ Check every change against these rules before it is merged.
   `setTimeout`. A short wait before a retry is not recurring work.
 - It is safe when several instances run it at the same time.
 
+## Performance
+
+- No query runs once for each row of a result (the N+1 problem). A loop that needs its
+  own lock, transaction or outside call for each item has a limit and a comment that
+  says why.
+- Every query whose result can grow without bound has a limit.
+- A new query on a table that grows has a fitting index, checked with `EXPLAIN ANALYZE`
+  on many rows.
+- A resource stays locked only for the work that needs the lock.
+
 ## Code
 
 - TypeScript strict mode stays on, with no `any`.

@@ -208,7 +208,7 @@ export class BookingLifecycleService {
       CONFIRMED: BookingEventType.Confirmed,
       CANCELLED: BookingEventType.Cancelled,
     };
-    await this.events.record(tx, eventTypes[status], changed!);
+    await this.events.record(tx, eventTypes[status], [changed!]);
     return changed!;
   }
 

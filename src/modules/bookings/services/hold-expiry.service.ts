@@ -41,9 +41,7 @@ export class HoldExpiryService implements OnModuleDestroy {
       .where((booking) => booking.id.in(ids))
       .where((booking) => booking.expiresAt.lte(now))
       .updateAll({ status: 'EXPIRED' });
-    for (const booking of expired) {
-      await this.events.record(tx, BookingEventType.Expired, booking);
-    }
+    await this.events.record(tx, BookingEventType.Expired, expired);
     return expired;
   }
 
@@ -52,6 +50,7 @@ export class HoldExpiryService implements OnModuleDestroy {
    * instances can run this at the same time: the second one to lock a resource
    * finds its holds already expired.
    *
+   * Each resource needs its own lock, so each gets its own transaction.
    * A resource that fails is left to the next run, so it never stops the
    * others.
    */

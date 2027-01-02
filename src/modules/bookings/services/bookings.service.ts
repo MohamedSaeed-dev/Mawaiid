@@ -84,7 +84,7 @@ export class BookingsService {
         request.startsAt,
       ),
     });
-    await this.events.record(tx, BookingEventType.Created, booking);
+    await this.events.record(tx, BookingEventType.Created, [booking]);
     return { booking, created: true };
   }
 
