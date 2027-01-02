@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ScheduleModule, SchedulerRegistry } from '@nestjs/schedule';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { SessionCleanupService } from '../../../core/auth/services/session-cleanup.service';
 import { HoldExpiryService } from '../../bookings/services/hold-expiry.service';
 import { PaymentReconciliationService } from '../../bookings/services/payment-reconciliation.service';
 import { OutboxCleanupService } from '../../outbox/services/outbox-cleanup.service';
@@ -10,11 +11,13 @@ import {
   OUTBOX_CLEANUP_JOB,
   OUTBOX_PUBLISHING_JOB,
   PAYMENT_RECONCILIATION_JOB,
+  SESSION_CLEANUP_JOB,
 } from '../constants/scheduled-jobs.constants';
 import { ScheduledJobsService } from '../services/scheduled-jobs.service';
 
 describe('ScheduledJobsService', () => {
   const deleteOldEvents = jest.fn();
+  const deleteEndedSessions = jest.fn();
   const publishWaitingEvents = jest.fn();
   const expireOverdueHolds = jest.fn();
   const reconcile = jest.fn();
@@ -22,6 +25,7 @@ describe('ScheduledJobsService', () => {
 
   beforeEach(async () => {
     deleteOldEvents.mockReset().mockResolvedValue(undefined);
+    deleteEndedSessions.mockReset().mockResolvedValue(undefined);
     publishWaitingEvents.mockReset().mockResolvedValue(undefined);
     expireOverdueHolds.mockReset().mockResolvedValue(undefined);
     reconcile.mockReset().mockResolvedValue(undefined);
@@ -30,6 +34,7 @@ describe('ScheduledJobsService', () => {
       providers: [
         ScheduledJobsService,
         { provide: OutboxCleanupService, useValue: { deleteOldEvents } },
+        { provide: SessionCleanupService, useValue: { deleteEndedSessions } },
         { provide: HoldExpiryService, useValue: { expireOverdueHolds } },
         { provide: PaymentReconciliationService, useValue: { reconcile } },
         {
@@ -68,6 +73,17 @@ describe('ScheduledJobsService', () => {
 
     await outboxCleanup().fireOnTick();
     expect(deleteOldEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes ended sessions every hour', async () => {
+    const job = moduleRef
+      .get(SchedulerRegistry)
+      .getCronJob(SESSION_CLEANUP_JOB.name);
+    const [first, second] = job.nextDates(2);
+    expect(second!.diff(first!).as('minutes')).toBe(60);
+
+    await job.fireOnTick();
+    expect(deleteEndedSessions).toHaveBeenCalledTimes(1);
   });
 
   it.each([
