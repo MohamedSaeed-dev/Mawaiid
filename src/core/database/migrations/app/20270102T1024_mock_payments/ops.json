@@ -1,0 +1,77 @@
+[
+  {
+    "id": "table.mock_payments",
+    "label": "Create table \"mock_payments\"",
+    "summary": "Creates table \"mock_payments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "mock_payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"mock_payments\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"mock_payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"mock_payments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"mock_payments\"",
+        "sql": "CREATE TABLE \"public\".\"mock_payments\" (\n  \"amount_minor\" int4 NOT NULL,\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"currency\" character(3) NOT NULL,\n  \"id\" text NOT NULL,\n  \"status\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"mock_payments_status_check_ce19f874\" CHECK (\"status\" IN ('PENDING', 'RESERVED', 'COLLECTED', 'RELEASED', 'REFUNDED', 'FAILED'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"mock_payments\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"mock_payments\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"mock_payments\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "mock_payments.fill_from_payments",
+    "label": "Give the mock gateway the payments that it started",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "the mock remembers no payments yet",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"public\".\"mock_payments\")"
+      }
+    ],
+    "execute": [
+      {
+        "description": "copy every payment that started at the mock",
+        "sql": "INSERT INTO \"public\".\"mock_payments\"\n                (\"id\", \"status\", \"amount_minor\", \"currency\", \"created_at\")\n              SELECT \"gateway_payment_id\",\n                CASE \"status\" WHEN 'PENDING' THEN 'RESERVED' ELSE \"status\" END,\n                \"amount_minor\", \"currency\", \"created_at\"\n              FROM \"public\".\"payments\"\n              WHERE \"gateway\" = 'mock' AND \"gateway_payment_id\" IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "the mock knows every payment that started there",
+        "sql": "SELECT NOT EXISTS (\n              SELECT 1 FROM \"public\".\"payments\" AS payment\n              LEFT JOIN \"public\".\"mock_payments\" AS mock\n                ON mock.\"id\" = payment.\"gateway_payment_id\"\n              WHERE payment.\"gateway\" = 'mock'\n                AND payment.\"gateway_payment_id\" IS NOT NULL\n                AND mock.\"id\" IS NULL)"
+      }
+    ]
+  }
+]

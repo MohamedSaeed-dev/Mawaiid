@@ -135,7 +135,7 @@ describe('BookingLifecycleService', () => {
     status: Parameters<MockPaymentGateway['simulate']>[1],
   ): Promise<void> => {
     const payment = (await paymentsOf(bookingId)).at(-1)!;
-    gateway.simulate(payment.gatewayPaymentId!, status);
+    await gateway.simulate(payment.gatewayPaymentId!, status);
   };
 
   /**

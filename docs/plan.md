@@ -238,13 +238,15 @@ Two scheduled jobs: one marks expired holds (F7), and one reconciles payments.
    starts nothing new after 50 seconds.
 7. The mock gateway saves its payments in a PostgreSQL table, `mock_payments`, which its
    migration fills from the payments that exist. In memory it forgets them after a
-   restart, and a second instance never knows them.
+   restart, and a second instance never knows them. The mock reserves a payment when it
+   starts, so the migration copies a started payment that is still `PENDING` as
+   `RESERVED`.
 
 **Build order**, one pull request each. Before part 2, a pull request of its own gave the
 five existing tables plural names (built).
 
 1. Expired holds (built).
-2. The mock gateway's table.
+2. The mock gateway's table (built).
 3. Payment checks: the new columns, claiming, and a read that always asks the gateway.
    `@@index([bookingId])` is written in the `Payment` model too. Prisma already created
    that index with the foreign key, so the line makes it visible and changes no table.

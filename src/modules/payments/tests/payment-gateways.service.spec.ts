@@ -1,9 +1,10 @@
+import type { PrismaService } from '../../../core/database/services/prisma.service';
 import { Secrets } from '../../../core/secrets/secrets';
 import { MockPaymentGateway } from '../services/mock-payment-gateway.service';
 import { PaymentGatewaysService } from '../services/payment-gateways.service';
 
 describe('PaymentGatewaysService', () => {
-  const mock = new MockPaymentGateway();
+  const mock = new MockPaymentGateway({} as PrismaService);
   const gateways = new PaymentGatewaysService(
     new Secrets(3000, 'postgresql://unused.test/db', 15, 'mock', [
       '127.0.0.1:1',

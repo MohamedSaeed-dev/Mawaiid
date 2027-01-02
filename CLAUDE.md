@@ -103,6 +103,8 @@ Things to know:
   `PaymentsService.saveStatus`.
 - Every gateway passes the shared tests in `payment-gateway.contract.ts`, in the
   `tests/` folder of the payments module.
+- The `mock_payments` table stands for another company's system. Only
+  `MockPaymentGateway` uses it. Other code asks the gateway.
 - `PAYMENT_GATEWAY` chooses the gateway for new payments. A saved payment stays with
   the gateway where it started.
 
