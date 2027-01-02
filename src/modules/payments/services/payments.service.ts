@@ -2,11 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../core/database/services/prisma.service';
 import type { PrismaOrm } from '../../../core/database/types/prisma-orm.type';
 import { REPLACEABLE_STATUSES } from '../constants/payment.constants';
-import {
-  PaymentGatewayError,
-  PaymentRefusedError,
-} from '../errors/payment.errors';
 import { PaymentMismatch } from '../enums/payment-mismatch.enum';
+import { PaymentRefusedError } from '../errors/payment.errors';
 import type { PaymentRequest } from '../interfaces/payment-request.interface';
 import {
   canFollow,
@@ -156,20 +153,15 @@ export class PaymentsService {
   }
 
   /**
-   * Returns the customer's money, if there is any. If the gateway fails, the
-   * payment stays as it is, so that calling this again finishes the work.
+   * Returns the customer's money, if there is any. If the gateway refuses or is
+   * unavailable, the error says which, and the payment stays as it is, so that
+   * calling this again finishes the work.
    */
   async giveBack(payment: Payment): Promise<Payment> {
     if (!payment.gatewayPaymentId || !isOpen(payment.status)) return payment;
-    try {
-      const status = await this.gateways
-        .named(payment.gateway)
-        .giveBack(payment.gatewayPaymentId);
-      return await this.saveStatus(payment.id, status);
-    } catch (error) {
-      if (!(error instanceof PaymentGatewayError)) throw error;
-      this.log.error(`Payment ${payment.id} could not be given back`, error);
-      return payment;
-    }
+    const status = await this.gateways
+      .named(payment.gateway)
+      .giveBack(payment.gatewayPaymentId);
+    return this.saveStatus(payment.id, status);
   }
 }

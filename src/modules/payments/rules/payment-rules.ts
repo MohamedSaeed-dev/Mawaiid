@@ -24,3 +24,8 @@ export function canFollow(next: PaymentStatus, saved: PaymentStatus): boolean {
 export function firstCheckAt(now: Date): Date {
   return new Date(now.getTime() + FIRST_CHECK_DELAY_MS);
 }
+
+/** Whether the customer was charged, even if the money was returned later. */
+export function wasCollected(status: PaymentStatus): boolean {
+  return status === 'COLLECTED' || status === 'REFUNDED';
+}

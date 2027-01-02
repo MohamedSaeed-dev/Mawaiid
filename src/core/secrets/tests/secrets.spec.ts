@@ -16,6 +16,7 @@ describe('readSecrets', () => {
         BOOKING_HISTORY_CONSUMER: 'off',
         OUTBOX_PUBLISHER: 'off',
         HOLD_EXPIRY: 'off',
+        PAYMENT_RECONCILIATION: 'off',
       }),
     ).toEqual({
       port: 4000,
@@ -26,6 +27,7 @@ describe('readSecrets', () => {
       bookingHistoryConsumer: false,
       outboxPublisher: false,
       holdExpiry: false,
+      paymentReconciliation: false,
     });
   });
 
@@ -129,6 +131,19 @@ describe('readSecrets', () => {
       expect(() => readSecrets({ ...REQUIRED, HOLD_EXPIRY })).toThrow(
         'HOLD_EXPIRY must be on or off',
       );
+    },
+  );
+
+  it('reconciles payments by default', () => {
+    expect(readSecrets(REQUIRED).paymentReconciliation).toBe(true);
+  });
+
+  it.each(['', 'ON', 'false'])(
+    'rejects "%s" for reconciling payments',
+    (PAYMENT_RECONCILIATION) => {
+      expect(() =>
+        readSecrets({ ...REQUIRED, PAYMENT_RECONCILIATION }),
+      ).toThrow('PAYMENT_RECONCILIATION must be on or off');
     },
   );
 

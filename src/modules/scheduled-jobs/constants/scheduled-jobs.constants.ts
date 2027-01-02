@@ -17,3 +17,9 @@ export const HOLD_EXPIRY_JOB = {
   name: 'hold-expiry',
   schedule: CronExpression.EVERY_MINUTE,
 } as const;
+
+/** Collects and returns money that is owed. */
+export const PAYMENT_RECONCILIATION_JOB = {
+  name: 'payment-reconciliation',
+  schedule: CronExpression.EVERY_MINUTE,
+} as const;
