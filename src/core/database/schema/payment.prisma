@@ -26,6 +26,11 @@ model Payment {
   amountMinor      Int                              @map("amount_minor")
   currency         String(storage: char, length: 3)
   status           PaymentStatus                    @default(Pending)
+  // When to ask the gateway about the payment again. Empty when nothing is left
+  // to check. An instance claims the payment by moving this time ahead.
+  nextCheckAt      DateTime?                        @map("next_check_at")
+  // How many checks in a row could not finish, which makes the delays grow.
+  checkAttempts    Int                              @default(0) @map("check_attempts")
   createdAt        DateTime                         @default(now()) @map("created_at")
   updatedAt        DateTime                         @default(now()) @onUpdate(now()) @map("updated_at")
   booking          Booking                          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
@@ -33,5 +38,8 @@ model Payment {
   @@check(expression: sql`amount_minor > 0`, name: "payment_amount_positive")
   @@check(expression: sql`currency ~ '^[A-Z]{3}$'`, name: "payment_currency_format")
   @@unique([gateway, gatewayPaymentId])
+  @@index([bookingId])
+  // Finds the payments that are due for a check. The other statuses are final.
+  @@index([nextCheckAt], where: sql`(status IN ('PENDING', 'RESERVED', 'COLLECTED'))`, name: "payment_next_check")
   @@map("payments")
 }

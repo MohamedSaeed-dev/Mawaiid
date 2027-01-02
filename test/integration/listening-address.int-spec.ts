@@ -47,6 +47,8 @@ describe('Listening address', () => {
     process.env['OUTBOX_PUBLISHER'] = 'off';
     // It would expire the holds of other tests in the same database.
     process.env['HOLD_EXPIRY'] = 'off';
+    // It would collect and return the money of other tests.
+    process.env['PAYMENT_RECONCILIATION'] = 'off';
     app = await bootstrap();
   });
 

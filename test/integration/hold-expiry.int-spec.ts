@@ -11,6 +11,7 @@ import { BookingEventsService } from '../../src/modules/bookings/services/bookin
 import { HoldExpiryService } from '../../src/modules/bookings/services/hold-expiry.service';
 import { ResourceTransactionService } from '../../src/modules/bookings/services/resource-transaction.service';
 import { OutboxService } from '../../src/modules/outbox/services/outbox.service';
+import { PaymentChecksService } from '../../src/modules/payments/services/payment-checks.service';
 import { HOLD_EXPIRY_JOB } from '../../src/modules/scheduled-jobs/constants/scheduled-jobs.constants';
 import {
   createEmptyDatabase,
@@ -53,6 +54,7 @@ describe('Hold expiry', () => {
         prisma,
         new ResourceTransactionService(prisma),
         new BookingEventsService(new OutboxService()),
+        new PaymentChecksService(prisma),
       ),
     };
   };

@@ -1,0 +1,207 @@
+[
+  {
+    "id": "column.public.payments.check_attempts",
+    "label": "Add column \"check_attempts\" to \"payments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "check_attempts",
+        "table": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"check_attempts\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payments",
+          "check_attempts"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"check_attempts\" on \"payments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"check_attempts\"",
+        "sql": "ALTER TABLE \"public\".\"payments\" ADD COLUMN \"check_attempts\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"check_attempts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payments",
+          "check_attempts"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"check_attempts\" on \"payments\""
+        }
+      },
+      {
+        "description": "verify column \"check_attempts\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "payments",
+          "check_attempts",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"check_attempts\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "payments",
+          "check_attempts",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.payments.next_check_at",
+    "label": "Add column \"next_check_at\" to \"payments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "next_check_at",
+        "table": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"next_check_at\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payments",
+          "next_check_at"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"next_check_at\" on \"payments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"next_check_at\"",
+        "sql": "ALTER TABLE \"public\".\"payments\" ADD COLUMN \"next_check_at\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"next_check_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payments",
+          "next_check_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"next_check_at\" on \"payments\""
+        }
+      },
+      {
+        "description": "verify column \"next_check_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "payments",
+          "next_check_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "payments.fill_next_check_at",
+    "label": "Make every payment that is not final due at once",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "no payment has a next check yet",
+        "sql": "SELECT NOT EXISTS (\n              SELECT 1 FROM \"public\".\"payments\" WHERE \"next_check_at\" IS NOT NULL)"
+      }
+    ],
+    "execute": [
+      {
+        "description": "set next_check_at to the current time",
+        "sql": "UPDATE \"public\".\"payments\" SET \"next_check_at\" = now()\n              WHERE \"status\" IN ('PENDING', 'RESERVED', 'COLLECTED')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "exactly the payments that are not final have a next check",
+        "sql": "SELECT NOT EXISTS (\n              SELECT 1 FROM \"public\".\"payments\"\n              WHERE (\"next_check_at\" IS NOT NULL)\n                <> (\"status\" IN ('PENDING', 'RESERVED', 'COLLECTED')))"
+      }
+    ]
+  },
+  {
+    "id": "index.payments.payment_next_check_99da4319",
+    "label": "Create index \"payment_next_check_99da4319\" on \"payments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "payment_next_check_99da4319",
+        "table": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"payment_next_check_99da4319\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payment_next_check_99da4319\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"payment_next_check_99da4319\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"payment_next_check_99da4319\"",
+        "sql": "CREATE INDEX \"payment_next_check_99da4319\" ON \"public\".\"payments\" (\"next_check_at\") WHERE ((status IN ('PENDING', 'RESERVED', 'COLLECTED')))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"payment_next_check_99da4319\" exists on \"payments\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"payment_next_check_99da4319\"",
+          "i",
+          "I",
+          "\"public\".\"payments\"",
+          "btree",
+          "[\"next_check_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  }
+]

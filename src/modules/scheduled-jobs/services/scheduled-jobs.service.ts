@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { HoldExpiryService } from '../../bookings/services/hold-expiry.service';
+import { PaymentReconciliationService } from '../../bookings/services/payment-reconciliation.service';
 import { OutboxCleanupService } from '../../outbox/services/outbox-cleanup.service';
 import { OutboxDispatcherService } from '../../outbox/services/outbox-dispatcher.service';
 import {
   HOLD_EXPIRY_JOB,
   OUTBOX_CLEANUP_JOB,
   OUTBOX_PUBLISHING_JOB,
+  PAYMENT_RECONCILIATION_JOB,
 } from '../constants/scheduled-jobs.constants';
 
 /**
@@ -25,6 +27,7 @@ export class ScheduledJobsService {
     private readonly outboxDispatcher: OutboxDispatcherService,
     private readonly outboxCleanup: OutboxCleanupService,
     private readonly holdExpiry: HoldExpiryService,
+    private readonly reconciliation: PaymentReconciliationService,
   ) {}
 
   @Cron(OUTBOX_PUBLISHING_JOB.schedule, {
@@ -49,5 +52,13 @@ export class ScheduledJobsService {
   })
   async expireHolds(): Promise<void> {
     await this.holdExpiry.expireOverdueHolds();
+  }
+
+  @Cron(PAYMENT_RECONCILIATION_JOB.schedule, {
+    name: PAYMENT_RECONCILIATION_JOB.name,
+    waitForCompletion: true,
+  })
+  async reconcilePayments(): Promise<void> {
+    await this.reconciliation.reconcile();
   }
 }
