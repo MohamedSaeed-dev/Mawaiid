@@ -14,14 +14,13 @@ describe('UserErrorFilter', () => {
     isHeadersSent: () => false,
   } as unknown as HttpServer);
   const host = { getArgByIndex: () => ({}) } as unknown as ArgumentsHost;
-  const email = 'sara@example.com';
 
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it.each<[number, string, UserError, object | null]>([
-    [409, 'EMAIL_TAKEN', new EmailTakenError(email), { email }],
+  it.each<[number, string, UserError, null]>([
+    [409, 'EMAIL_TAKEN', new EmailTakenError(), null],
     [401, 'SIGN_IN_FAILED', new SignInFailedError(), null],
   ])('answers %i with %s', (statusCode, code, error, details) => {
     filter.catch(error, host);

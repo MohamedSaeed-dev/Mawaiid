@@ -1,0 +1,26 @@
+// use prisma-8
+
+enum UserRole {
+  @@type("pg/text@1")
+  Customer = "CUSTOMER"
+  // Can also create resources. Nothing else.
+  Admin    = "ADMIN"
+}
+
+// An account.
+model User {
+  id           Uuid      @id @default(sql`uuidv7()`)
+  // Not verified, so it never proves who someone is.
+  email        String    @unique
+  // Made by PasswordHasher of @nestjs/authentication. A value that is not such a
+  // hash matches no password.
+  passwordHash String    @map("password_hash")
+  role         UserRole  @default(Customer)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @onUpdate(now()) @map("updated_at")
+  sessions     Session[]
+
+  // Otherwise one address could have an account for each way of writing it.
+  @@check(expression: sql`email = lower(email)`, name: "user_email_lower_case")
+  @@map("users")
+}

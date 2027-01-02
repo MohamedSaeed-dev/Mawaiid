@@ -1,0 +1,24 @@
+// use prisma-8
+
+// Someone who is signed in. Only src/core/auth uses this table, and
+// SessionService of @nestjs/authentication decides what is in it. All its times
+// come from the application's clock.
+model Session {
+  // The SHA-256 hash of the token. The token itself is never saved.
+  id           String               @id
+  userId       Uuid                 @map("user_id")
+  createdAt    DateTime             @map("created_at")
+  // The session ends then, however much it is used.
+  expiresAt    DateTime             @map("expires_at")
+  // It also ends some time after its last use.
+  lastActiveAt DateTime             @map("last_active_at")
+  // The package can save these two with any session. Nothing here uses them yet.
+  mfa          String?
+  metadata     Json(storage: jsonb)?
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  // Finds the sessions that have ended, to delete them.
+  @@index([expiresAt], name: "session_expiry")
+  @@map("sessions")
+}

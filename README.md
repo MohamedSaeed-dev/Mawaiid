@@ -74,13 +74,17 @@ event streaming and the transactional Outbox pattern.
     saved is logged and skipped.
   - The application starts and takes bookings while Kafka is down.
   - `BOOKING_HISTORY_CONSUMER=off` stops an instance from reading events.
-- A PostgreSQL schema for resources, bookings, payments, outbox events and booking
-  history. A database constraint rejects overlapping bookings of the same resource.
+- Accounts and sessions, which no request uses yet, so nobody can sign up or sign in.
+  - Passwords are hashed with scrypt. Only the hash of a session's token is saved.
+  - A session ends after a day, and after 8 hours without use.
+- A PostgreSQL schema for accounts, sessions, resources, bookings, payments, outbox events
+  and booking history. A database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A scheduled-jobs module that decides when recurring work runs. One job starts
   the publisher every second, one marks expired holds every minute, and one reconciles
-  payments every minute. Another cleans up the outbox at the start of every hour: it
-  deletes events 7 days after they were published, and never an unpublished event.
+  payments every minute. Two run at the start of every hour. One deletes events 7 days
+  after they were published, and never an unpublished event. The other deletes sessions
+  that have ended.
 - A check at startup. The application refuses to start if the database is missing the
   overlap constraint or the constraint that keeps idempotency keys unique.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.
@@ -96,6 +100,7 @@ The application does not use Redis yet.
 | API | NestJS 12 on its Node adapter (`node:http`, no Express), TypeScript (strict mode), Zod |
 | Database | PostgreSQL 18, Prisma 8 |
 | Cache | Redis 8 (runs in Docker, not used yet) |
+| Accounts | `@nestjs/authentication` |
 | Scheduled jobs | `@nestjs/schedule` |
 | Events | Kafka 4.3 in KRaft mode, Confluent's JavaScript client |
 | Tests | Jest |

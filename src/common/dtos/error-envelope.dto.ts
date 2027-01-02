@@ -89,7 +89,7 @@ export const conflictSchema = z.strictObject({
         paymentStatus: z.enum(PAYMENT_STATUSES).nullable(),
       }),
     ),
-    errorBody(ErrorCode.EmailTaken, z.strictObject({ email: z.string() })),
+    errorBody(ErrorCode.EmailTaken, z.null()),
   ]),
 });
 

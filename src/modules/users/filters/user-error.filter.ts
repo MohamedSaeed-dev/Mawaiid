@@ -21,11 +21,7 @@ export class UserErrorFilter extends ErrorEnvelopeFilter {
       return new ApiException({
         success: false,
         statusCode: 409,
-        error: {
-          code: ErrorCode.EmailTaken,
-          message,
-          details: { email: error.email },
-        },
+        error: { code: ErrorCode.EmailTaken, message, details: null },
       });
     }
     if (error instanceof SignInFailedError) {

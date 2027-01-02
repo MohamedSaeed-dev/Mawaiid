@@ -12,6 +12,12 @@ export const OUTBOX_CLEANUP_JOB = {
   schedule: CronExpression.EVERY_HOUR,
 } as const;
 
+/** Deletes the sessions that have ended. */
+export const SESSION_CLEANUP_JOB = {
+  name: 'session-cleanup',
+  schedule: CronExpression.EVERY_HOUR,
+} as const;
+
 /** Expires the holds that were not paid in time. */
 export const HOLD_EXPIRY_JOB = {
   name: 'hold-expiry',
