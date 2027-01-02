@@ -25,7 +25,7 @@ architect and reviewer. Claude writes the code.
 | Folder | Contents |
 | --- | --- |
 | `src/core/` | Application infrastructure: auth, database and migrations, cache, logger, locale, secrets |
-| `src/modules/` | Business modules: resources, bookings, payments, outbox, events, scheduled-jobs |
+| `src/modules/` | Business modules: users, resources, bookings, payments, outbox, events, scheduled-jobs |
 | `src/common/` | Components shared by several modules |
 | `test/integration/` | Tests that need the Docker services |
 
@@ -42,7 +42,7 @@ pattern.
 To rename a table, change its `@@map` and plan a migration. Check that the plan renames
 the table and does not drop it.
 
-Create a folder when its first real code arrives. Today `core/` has `database`
+Create a folder when its first real code arrives. Today `core/` has `auth`, `database`
 and `secrets`.
 
 ## Commands
@@ -92,6 +92,16 @@ Things to know:
 - Keep a resource locked as briefly as possible, because its other bookings wait.
 - Measure before making code more complicated for speed, and give the numbers in the
   pull request.
+
+## Accounts
+
+- `@nestjs/authentication` makes the tokens, hashes the passwords and decides when a session
+  ends. Write no security code of our own around it, and weaken none of its defaults.
+- Its version is pinned exactly. Before changing it, read what changed, and run the
+  package's storage tests in `session-store.int-spec.ts`.
+- Only `SessionStoreService` uses the `sessions` table.
+- Never log or return a password, a password hash or a token.
+- Email addresses are not verified, so never use one to decide who someone is.
 
 ## Payments
 
@@ -154,7 +164,7 @@ Things to know:
 The application runs on the NestJS Node adapter (`@nestjs/platform-node`), not
 Express. Tests must pass `new NodeAdapter()` to `createNestApplication()`.
 
-It listens on `127.0.0.1` only, until authentication exists (F5 in `docs/plan.md`).
+It listens on `127.0.0.1` only, until the deployment step (`docs/plan.md`).
 
 `AppModule` validates every parameter that has a schema, such as
 `@Body({ schema })`, and every response with `@SerializeOptions({ schema })`. A
