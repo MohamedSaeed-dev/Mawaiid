@@ -6,9 +6,11 @@ import { AppModule } from '../../src/app.module';
 import {
   badRequestSchema,
   conflictSchema,
+  forbiddenSchema,
   internalErrorSchema,
   notFoundSchema,
   refusedSchema,
+  unauthorizedSchema,
   unavailableSchema,
   unprocessableSchema,
 } from '../../src/common/dtos/error-envelope.dto';
@@ -27,6 +29,7 @@ describe('HTTP endpoints', () => {
   let prisma: PrismaService;
   let resourceId: string;
   let signedIn: { authorization: string };
+  let asAdmin: { authorization: string };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -41,6 +44,7 @@ describe('HTTP endpoints', () => {
     await app.init();
     prisma = app.get(PrismaService);
     signedIn = (await signInAs(app, 'CUSTOMER')).headers;
+    asAdmin = (await signInAs(app, 'ADMIN')).headers;
   });
 
   afterEach(() => {
@@ -109,11 +113,12 @@ describe('HTTP endpoints', () => {
   const past = new Date('2020-01-01T10:00:00Z');
 
   describe('POST /resources', () => {
-    it('creates a resource', async () => {
-      const response = await post('/resources', {
-        ...COURT,
-        name: ' Court 1 ',
-      });
+    it('creates a resource for an admin', async () => {
+      const response = await post(
+        '/resources',
+        { ...COURT, name: ' Court 1 ' },
+        asAdmin,
+      );
       expect(response.statusCode).toBe(201);
       expect(response.json()).toEqual({
         success: true,
@@ -129,11 +134,41 @@ describe('HTTP endpoints', () => {
     });
 
     it('answers 400 for an invalid name', async () => {
-      const response = await post('/resources', { ...COURT, name: '' });
+      const response = await post(
+        '/resources',
+        { ...COURT, name: '' },
+        asAdmin,
+      );
       expect(response.statusCode).toBe(400);
       expect(badRequestSchema.parse(response.json()).error.details).toEqual({
         fields: [{ field: 'name', message: expect.any(String) }],
       });
+    });
+
+    it('answers 403 to a customer and creates nothing', async () => {
+      const name = randomUUID();
+      const response = await post('/resources', { ...COURT, name });
+      expect(response.statusCode).toBe(403);
+      forbiddenSchema.parse(response.json());
+      expect(
+        await prisma.client.orm.public.Resource.where({ name }).first(),
+      ).toBeNull();
+    });
+
+    it('answers 403 to a customer before it looks at the body', async () => {
+      const response = await post('/resources', {});
+      expect(response.statusCode).toBe(403);
+      forbiddenSchema.parse(response.json());
+    });
+
+    it('answers 401 without a token', async () => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/resources',
+        payload: COURT,
+      });
+      expect(response.statusCode).toBe(401);
+      unauthorizedSchema.parse(response.json());
     });
   });
 
@@ -622,7 +657,7 @@ describe('HTTP endpoints', () => {
         .spyOn(app.get(ResourcesService), 'create')
         .mockRejectedValue(failure);
 
-      const response = await post('/resources', COURT);
+      const response = await post('/resources', COURT, asAdmin);
 
       expect(response.statusCode).toBe(500);
       internalErrorSchema.parse(response.json());

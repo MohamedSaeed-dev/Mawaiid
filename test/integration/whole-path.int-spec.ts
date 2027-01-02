@@ -37,6 +37,7 @@ describe('The path from a request to its money and history', () => {
   const apps: NestNodeApplication[] = [];
   let db: Client;
   let signedIn: { authorization: string };
+  let asAdmin: { authorization: string };
 
   const startApplication = async (): Promise<void> => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -75,6 +76,7 @@ describe('The path from a request to its money and history', () => {
     await startApplication();
     await startApplication();
     signedIn = (await signInAs(apps[0]!, 'CUSTOMER')).headers;
+    asAdmin = (await signInAs(apps[0]!, 'ADMIN')).headers;
   }, 60_000);
 
   afterAll(async () => {
@@ -113,7 +115,7 @@ describe('The path from a request to its money and history', () => {
       .data;
 
   const createResource = async (): Promise<string> =>
-    (await post('/resources', COURT)).data.id;
+    (await post('/resources', COURT, asAdmin)).data.id;
 
   const book = (resourceId: string, day = 1) =>
     post(

@@ -15,6 +15,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
+    "user:make-admin": "node dist/make-admin.main",
     "lint": "oxlint --type-aware src/ test/",
     "typecheck": "tsc --noEmit && tsc -p src/core/database/migrations",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
