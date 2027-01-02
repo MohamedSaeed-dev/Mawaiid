@@ -70,10 +70,29 @@ describe('nextPaymentCheck', () => {
     },
   );
 
-  it('checks once a day when only a person can settle it', () => {
+  it.each([
+    ['PENDING', 'RESERVED'],
+    ['CONFIRMED', 'RESERVED'],
+    ['CONFIRMED', 'COLLECTED'],
+    ['CANCELLED', 'COLLECTED'],
+    ['EXPIRED', 'RESERVED'],
+  ] as const)(
+    'checks once a day when only a person can settle it, while %s and %s',
+    (booking, payment) => {
+      expect(
+        check(booking, payment, {
+          attempts: 3,
+          startsIn: -DAY,
+          needsPerson: true,
+        }),
+      ).toEqual({ delayMs: DAY, attempts: 0 });
+    },
+  );
+
+  it('has nothing left for a person once the payment is final', () => {
     expect(
-      check('CONFIRMED', 'RESERVED', { attempts: 3, needsPerson: true }),
-    ).toEqual({ delayMs: DAY, attempts: 0 });
+      check('CONFIRMED', 'REFUNDED', { needsPerson: true }).delayMs,
+    ).toBeNull();
   });
 
   it('checks a collected payment once a day until the booking starts', () => {

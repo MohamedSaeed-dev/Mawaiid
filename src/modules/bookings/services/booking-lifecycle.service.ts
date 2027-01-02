@@ -85,30 +85,9 @@ export class BookingLifecycleService {
 
   /** Confirms a hold that the customer has paid for, then collects the money. */
   async confirm(bookingId: string): Promise<Booking> {
-    const { resourceId } = await this.find(bookingId);
+    const found = await this.find(bookingId);
     const known = await this.readLatestPayment(bookingId);
-
-    const { booking, payment } = await this.transactions.run(
-      resourceId,
-      async (tx) => {
-        const { booking, now } = await this.reload(tx, bookingId);
-        const payment = known && (await this.savePayment(tx, known));
-        if (
-          booking.status !== 'PENDING' ||
-          !payment ||
-          !isPaid(payment.status)
-        ) {
-          return { booking, payment };
-        }
-        const confirmed = await this.changeStatus(
-          tx,
-          booking,
-          'CONFIRMED',
-          now,
-        );
-        return { booking: confirmed, payment };
-      },
-    );
+    const { booking, payment } = await this.confirmIfPaid(found, known);
 
     if (booking.status === 'PENDING') {
       throw new PaymentNotCompletedError(bookingId, payment?.status ?? null);
@@ -119,6 +98,27 @@ export class BookingLifecycleService {
     this.assertNotEnded(booking);
     if (payment) await this.collect(booking, payment);
     return booking;
+  }
+
+  /**
+   * Saves the status that the gateway reported, and confirms the booking if it is
+   * still a valid hold and the payment is paid. Returns both as they are then.
+   *
+   * It moves no money. The caller does, because that asks the gateway.
+   */
+  async confirmIfPaid(
+    { id, resourceId }: Booking,
+    known: Payment | null,
+  ): Promise<{ booking: Booking; payment: Payment | null }> {
+    return this.transactions.run(resourceId, async (tx) => {
+      const { booking, now } = await this.reload(tx, id);
+      const payment = known && (await this.savePayment(tx, known));
+      if (booking.status !== 'PENDING' || !payment || !isPaid(payment.status)) {
+        return { booking, payment };
+      }
+      const confirmed = await this.changeStatus(tx, booking, 'CONFIRMED', now);
+      return { booking: confirmed, payment };
+    });
   }
 
   /** Cancels a hold or a confirmed booking, and returns the money. */

@@ -23,12 +23,19 @@ event streaming and the transactional Outbox pattern.
   - It returns no money. The next job does.
 - A job that finishes what a failed gateway call or a silent client left open, every
   minute. `PAYMENT_RECONCILIATION=off` turns it off.
+  - It confirms a hold that was paid in time, even if the client never asks for it. A
+    hold paid in its last minute can still expire first, and then gets its money back.
   - It collects the money of confirmed bookings, and returns the money of cancelled and
     expired ones, without any request from the client.
   - While that fails, it tries again after 1 minute, then after longer and longer delays
     of up to an hour. It never gives up money that is owed.
   - If the money can never be collected, it cancels the booking before its start. A
     booking that has started stays, and an error in the log asks for a person once a day.
+  - It checks a collected payment once a day until its booking starts. If the money was
+    returned outside the application, it saves that, and the booking stays.
+  - It logs an error for a person in that case, and once a day when the gateway does not
+    know a paid payment, has another amount, or contradicts its saved status. It changes
+    nothing then, except that it still tries to return the money of a booking that ended.
   - After a booking has ended, it looks for a late payment every hour on the first day,
     then once a day, for 7 days.
   - One run checks up to 100 payments. Several instances share the work, and a slow
@@ -69,8 +76,8 @@ event streaming and the transactional Outbox pattern.
   history. A database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A scheduled-jobs module that decides when recurring work runs. One job starts
-  the publisher every second, one marks expired holds every minute, and one collects and
-  returns money that is owed every minute. Another cleans up the outbox at the start of every hour: it deletes events 7 days after they were published, and never an unpublished event.
+  the publisher every second, one marks expired holds every minute, and one
+  reconciles payments every minute. Another cleans up the outbox at the start of every hour: it deletes events 7 days after they were published, and never an unpublished event.
 - A check at startup. The application refuses to start if the database is missing the
   overlap constraint or the constraint that keeps idempotency keys unique.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.
@@ -129,8 +136,11 @@ The other requests need no body:
 | `GET /resources/:id/availability?from=&to=` | Returns when the resource is busy, in a window of at most 31 days |
 
 - Confirming and cancelling can be repeated safely.
+- A client does not have to confirm. A paid hold is confirmed within about a minute or two
+  by the job above, and the request only makes it faster.
 - The mock gateway reserves every payment at once, so a hold can be confirmed as soon
-  as its payment has started.
+  as its payment has started. Every started payment therefore leads to a confirmed
+  booking, unless the client cancels or the hold ends first.
 - A hold that was not paid in time is shown as `EXPIRED`.
 - The history comes from Kafka, so it can be behind the booking, and it is empty until
   the first event arrives. `GET /bookings/:id` always has the current status.

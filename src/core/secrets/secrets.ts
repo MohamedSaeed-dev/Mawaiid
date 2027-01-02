@@ -21,7 +21,7 @@ export class Secrets {
     readonly outboxPublisher = false,
     /** Whether this instance expires the holds that nobody competes for. */
     readonly holdExpiry = false,
-    /** Whether this instance collects and returns money that is owed. */
+    /** Whether this instance confirms paid holds, and collects and returns money. */
     readonly paymentReconciliation = false,
   ) {}
 }

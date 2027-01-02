@@ -1,6 +1,7 @@
 import {
   assertStartsInFuture,
   assertValidLength,
+  hasEnded,
   isSameRequest,
 } from '../rules/booking-rules';
 import { InvalidBookingTimesError } from '../errors/booking.errors';
@@ -73,5 +74,16 @@ describe('isSameRequest', () => {
     ['end', { endsAt: at('11:00:01') }],
   ])('notices a different %s', (_name, change) => {
     expect(isSameRequest(booking, { ...request, ...change })).toBe(false);
+  });
+});
+
+describe('hasEnded', () => {
+  it.each([
+    ['PENDING', false],
+    ['CONFIRMED', false],
+    ['CANCELLED', true],
+    ['EXPIRED', true],
+  ] as const)('%s: %p', (status, ended) => {
+    expect(hasEnded({ status })).toBe(ended);
   });
 });

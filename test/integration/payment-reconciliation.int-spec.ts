@@ -292,11 +292,153 @@ describe('Payment reconciliation', () => {
     expect(await stateOf(id)).toMatchObject({ saved: 'RESERVED' });
   });
 
-  it('leaves a valid hold alone, and looks again after a minute', async () => {
-    const id = await bookAndPay();
-    await runWhenDue();
-    expect(await stateOf(id)).toMatchObject({ booking: 'PENDING' });
-    await expectNextCheckIn(id, MINUTE);
+  const bookingCount = async (eventType: string): Promise<number> =>
+    (
+      await db.query<{ count: number }>(
+        'SELECT count(*)::int AS count FROM outbox_events WHERE event_type = $1',
+        [eventType],
+      )
+    ).rows[0]!.count;
+
+  describe('a hold that nobody confirms', () => {
+    it('is confirmed and collected once it is paid', async () => {
+      const id = await bookAndPay();
+      await gateway.simulate(await gatewayIdOf(id), 'PENDING');
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'PENDING',
+        saved: 'PENDING',
+      });
+      await expectNextCheckIn(id, MINUTE);
+
+      await gateway.simulate(await gatewayIdOf(id), 'RESERVED');
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'CONFIRMED',
+        saved: 'COLLECTED',
+        at_gateway: 'COLLECTED',
+      });
+      expect(await eventsOf(id)).toEqual([
+        'booking.created',
+        'booking.confirmed',
+      ]);
+      expect(alerts()).toEqual([]);
+    });
+
+    it('is checked again soon after that, then once a day until it starts', async () => {
+      const id = await bookAndPay();
+      await runWhenDue();
+      await expectNextCheckIn(id, MINUTE);
+      await runWhenDue();
+      await expectNextCheckIn(id, DAY);
+
+      await start(id);
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'CONFIRMED',
+        saved: 'COLLECTED',
+        next_check: null,
+      });
+      expect(alerts()).toEqual([]);
+    });
+
+    it('stays confirmed when collecting fails, and is collected later', async () => {
+      const id = await bookAndPay();
+      jest.spyOn(gateway, 'collect').mockRejectedValueOnce(unavailable());
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'CONFIRMED',
+        saved: 'RESERVED',
+      });
+      await expectNextCheckIn(id, MINUTE);
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({ saved: 'COLLECTED' });
+    });
+
+    it('expires and gets its money back when it was paid too late', async () => {
+      const id = await bookAndPay();
+      await db.query(
+        `UPDATE bookings SET expires_at = now() - interval '1 second'`,
+      );
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'EXPIRED',
+        saved: 'RELEASED',
+        at_gateway: 'RELEASED',
+      });
+      expect(await eventsOf(id)).toEqual([
+        'booking.created',
+        'booking.expired',
+      ]);
+    });
+
+    it.each(['before', 'after'])(
+      'ends cancelled without its money when the customer cancels %s the job confirms it',
+      async (moment) => {
+        const id = await bookAndPay();
+        if (moment === 'before') {
+          const read = gateway.read.bind(gateway);
+          jest
+            .spyOn(gateway, 'read')
+            .mockImplementationOnce(async (payment) => {
+              const answer = await read(payment);
+              await lifecycle.cancel(id);
+              return answer;
+            });
+        } else {
+          const collect = gateway.collect.bind(gateway);
+          jest
+            .spyOn(gateway, 'collect')
+            .mockImplementationOnce(async (payment) => {
+              await lifecycle.cancel(id);
+              await collect(payment);
+            });
+        }
+        await runWhenDue();
+        expect(await stateOf(id)).toMatchObject({
+          booking: 'CANCELLED',
+          saved: 'RELEASED',
+          at_gateway: 'RELEASED',
+        });
+      },
+    );
+
+    it('tries again in a minute while the resource is busy', async () => {
+      const id = await bookAndPay();
+      const holder = new Client({ connectionString: secrets.databaseUrl });
+      await holder.connect();
+      try {
+        await holder.query('BEGIN');
+        await holder.query('SELECT FROM resources WHERE id = $1 FOR UPDATE', [
+          resourceId,
+        ]);
+        await runWhenDue();
+      } finally {
+        await holder.end();
+      }
+      expect(await stateOf(id)).toMatchObject({ booking: 'PENDING' });
+      await expectNextCheckIn(id, MINUTE);
+      expect(alerts()).toEqual([]);
+
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({ booking: 'CONFIRMED' });
+    });
+
+    it('gets one event when the client and several instances confirm it together', async () => {
+      const id = await bookAndPay();
+      await makeDue();
+      await Promise.all([
+        lifecycle.confirm(id),
+        ...instances.map((instance) =>
+          instance.get(PaymentReconciliationService).reconcile(),
+        ),
+      ]);
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'CONFIRMED',
+        saved: 'COLLECTED',
+      });
+      expect(await bookingCount('booking.confirmed')).toBe(1);
+    });
   });
 
   describe('money that can never be collected', () => {
@@ -412,16 +554,135 @@ describe('Payment reconciliation', () => {
     });
   });
 
-  it('saves nothing when a collected payment reads as refunded', async () => {
-    const id = await bookAndPay();
-    await lifecycle.confirm(id);
-    await gateway.simulate(await gatewayIdOf(id), 'REFUNDED');
-    await runWhenDue();
-    expect(await stateOf(id)).toMatchObject({
-      booking: 'CONFIRMED',
-      saved: 'COLLECTED',
+  describe('a payment that the gateway disagrees about', () => {
+    const confirmed = async (): Promise<string> => {
+      const id = await bookAndPay();
+      await lifecycle.confirm(id);
+      return id;
+    };
+    const paymentIdOf = async (bookingId: string): Promise<string> =>
+      (
+        await db.query<{ id: string }>(
+          'SELECT id FROM payments WHERE booking_id = $1',
+          [bookingId],
+        )
+      ).rows[0]!.id;
+    const change = {
+      unknown: 'DELETE FROM mock_payments',
+      amount: 'UPDATE mock_payments SET amount_minor = 1',
+      currency: `UPDATE mock_payments SET currency = 'USD'`,
+      status: `UPDATE mock_payments SET status = 'RESERVED'`,
+    };
+
+    it.each([
+      ['unknown', 'does not know it'],
+      ['amount', 'another amount or currency'],
+      ['currency', 'another amount or currency'],
+      ['status', 'contradicts its saved status'],
+    ] as const)(
+      'raises one alert a day and changes nothing: %s',
+      async (kind, reason) => {
+        const id = await confirmed();
+        await db.query(change[kind]);
+        const before = await stateOf(id);
+        for (const count of [1, 2]) {
+          await runWhenDue();
+          expect(alerts()).toHaveLength(count);
+          expect(alerts().at(-1)).toContain(id);
+          expect(alerts().at(-1)).toContain(await paymentIdOf(id));
+          expect(alerts().at(-1)).toContain(reason);
+          const { booking, saved, at_gateway } = await stateOf(id);
+          expect({ booking, saved, at_gateway }).toEqual({
+            booking: before.booking,
+            saved: before.saved,
+            at_gateway: before.at_gateway,
+          });
+          await expectNextCheckIn(id, DAY);
+        }
+      },
+    );
+
+    it('does not confirm a hold for a payment with another amount', async () => {
+      const id = await bookAndPay();
+      await db.query(`UPDATE payments SET status = 'RESERVED'`);
+      await db.query(change.amount);
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'PENDING',
+        saved: 'RESERVED',
+      });
+      expect(alerts()).toHaveLength(1);
+      await expectNextCheckIn(id, DAY);
     });
-    await expectNextCheckIn(id, DAY);
+
+    it('saves a refund made outside the application, with one alert, and keeps the booking', async () => {
+      const id = await confirmed();
+      await gateway.simulate(await gatewayIdOf(id), 'REFUNDED');
+      await runWhenDue();
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'CONFIRMED',
+        saved: 'REFUNDED',
+        next_check: null,
+      });
+      expect(alerts()).toHaveLength(1);
+      expect(alerts()[0]).toContain('outside this application');
+    });
+
+    it('raises no alert for the refund of a booking that is cancelled meanwhile', async () => {
+      const id = await confirmed();
+      const read = gateway.read.bind(gateway);
+      jest.spyOn(gateway, 'read').mockImplementationOnce(async (payment) => {
+        await lifecycle.cancel(id);
+        return read(payment);
+      });
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        booking: 'CANCELLED',
+        saved: 'REFUNDED',
+      });
+      expect(alerts()).toEqual([]);
+    });
+
+    it('raises no second alert when another instance has saved the refund', async () => {
+      const id = await confirmed();
+      await gateway.simulate(await gatewayIdOf(id), 'REFUNDED');
+      const read = gateway.read.bind(gateway);
+      jest.spyOn(gateway, 'read').mockImplementationOnce(async (payment) => {
+        const answer = await read(payment);
+        // Its claim ran out, so the other instance checked the payment too.
+        await db.query(`UPDATE payments SET status = 'REFUNDED'`);
+        return answer;
+      });
+      await runWhenDue();
+      expect(alerts()).toEqual([]);
+    });
+
+    it('still returns the money of a booking that has ended', async () => {
+      const id = await confirmed();
+      await db.query(change.amount);
+      jest.spyOn(gateway, 'giveBack').mockRejectedValueOnce(unavailable());
+      await lifecycle.cancel(id);
+      logged.mockClear();
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({
+        saved: 'REFUNDED',
+        at_gateway: 'REFUNDED',
+        next_check: null,
+      });
+      expect(alerts()).toHaveLength(1);
+    });
+
+    it('asks once a day when the gateway does not know what to return', async () => {
+      const id = await confirmed();
+      await db.query(change.unknown);
+      await lifecycle.cancel(id);
+      logged.mockClear();
+      await runWhenDue();
+      expect(await stateOf(id)).toMatchObject({ saved: 'COLLECTED' });
+      expect(alerts()).toHaveLength(1);
+      await expectNextCheckIn(id, DAY);
+    });
   });
 
   it('returns the money when the customer cancels while the job collects', async () => {

@@ -26,9 +26,11 @@ export function nextPaymentCheck(
   needsPerson = false,
 ): NextCheck {
   if (!isOpen(payment.status)) return after(null);
+  // The alert repeats as often as this.
+  if (needsPerson) return after(DAILY_CHECK_DELAY_MS);
   if (booking.status === 'PENDING') return after(HOLD_CHECK_DELAY_MS);
   if (booking.status === 'CONFIRMED') {
-    if (payment.status === 'RESERVED' && !needsPerson) return retry(payment);
+    if (payment.status === 'RESERVED') return retry(payment);
     const isDone = payment.status === 'COLLECTED' && booking.startsAt <= now;
     return after(isDone ? null : DAILY_CHECK_DELAY_MS);
   }
