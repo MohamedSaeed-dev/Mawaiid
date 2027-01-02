@@ -20,8 +20,19 @@ event streaming and the transactional Outbox pattern.
   - Several instances can run it at the same time, and each hold still gets one event.
   - It checks a hold again once the resource is locked, so it never expires a booking
     that was just confirmed. A busy resource waits for the next run.
-  - It returns no money. An expired hold's money is returned when a request tries to
-    confirm or cancel it.
+  - It returns no money. The next job does.
+- A job that finishes what a failed gateway call or a silent client left open, every
+  minute. `PAYMENT_RECONCILIATION=off` turns it off.
+  - It collects the money of confirmed bookings, and returns the money of cancelled and
+    expired ones, without any request from the client.
+  - While that fails, it tries again after 1 minute, then after longer and longer delays
+    of up to an hour. It never gives up money that is owed.
+  - If the money can never be collected, it cancels the booking before its start. A
+    booking that has started stays, and an error in the log asks for a person once a day.
+  - After a booking has ended, it looks for a late payment every hour on the first day,
+    then once a day, for 7 days.
+  - One run checks up to 100 payments. Several instances share the work, and a slow
+    gateway never keeps a resource locked.
 - A fixed price for one booking, saved on each resource.
 - An interface that any payment gateway can implement, with a mock that moves no
   money as its only implementation. The mock keeps its payments in a table of its own, so
@@ -29,10 +40,10 @@ event streaming and the transactional Outbox pattern.
 - Paying for a hold, confirming it and cancelling it.
   - Money is reserved first, and collected after the booking is confirmed.
   - A hold that has expired is never confirmed, and its money is returned.
-  - If a gateway call fails halfway, repeating the request finishes the work.
+  - If a gateway call fails halfway, repeating the request finishes the work, and so does
+    the job above.
   - Each payment saves when it must be checked next: one minute after it is created, and
-    one minute after its booking is confirmed, cancelled or expired. Nothing runs these
-    checks yet.
+    one minute after its booking is confirmed, cancelled or expired.
 - A publisher that sends the recorded events to Kafka. It runs inside the application
   and looks for new events every second. `OUTBOX_PUBLISHER=off` turns it off.
   - Every event arrives at least once. After a crash it can arrive again, so consumers
@@ -60,8 +71,10 @@ event streaming and the transactional Outbox pattern.
   history. A database constraint rejects overlapping bookings of the same resource.
   Integration tests cover it.
 - A scheduled-jobs module that decides when recurring work runs. One job starts
-  the publisher every second, and one marks expired holds every minute. Another cleans up
-  the outbox at the start of every hour: it deletes events 7 days after they were published, and never an unpublished event.
+  the publisher every second, one marks expired holds every minute, and one collects and
+  returns money that is owed every minute. Another cleans up the outbox at the start of
+  every hour: it deletes events 7 days after they were published, and never an
+  unpublished event.
 - A check at startup. The application refuses to start if the database is missing the
   overlap constraint or the constraint that keeps idempotency keys unique.
 - A Docker Compose file that runs PostgreSQL, Redis, Kafka and Kafka UI.

@@ -101,12 +101,18 @@ Things to know:
   repeating the request finishes a call that failed.
 - `RELEASED`, `REFUNDED` and `FAILED` are final. Change a payment's status only through
   `PaymentsService.saveStatus`.
+- `PaymentsService.giveBack` throws when the gateway refuses or is unavailable. A request
+  hides that, because the reconciliation job tries again.
+- When a confirmed booking can never be paid, end it with
+  `BookingLifecycleService.endUnpaid` before saving `RELEASED` or `FAILED`. A final
+  payment is never checked again, so the other order can leave it unpaid.
 - Every gateway passes the shared tests in `payment-gateway.contract.ts`, in the
   `tests/` folder of the payments module.
 - The `mock_payments` table stands for another company's system. Only
   `MockPaymentGateway` uses it. Other code asks the gateway.
 - Everything that changes a booking's status calls `PaymentChecksService.checkSoon` in the
-  same transaction, so that money it leaves owed is found.
+  same transaction, so that money it leaves owed is found. So does a request that finds an
+  open payment on a booking that has already ended.
 - `readStatus` trusts a saved payment that is already paid. `askStatus` always asks the
   gateway.
 - `PAYMENT_GATEWAY` chooses the gateway for new payments. A saved payment stays with

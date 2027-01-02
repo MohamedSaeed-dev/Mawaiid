@@ -17,6 +17,7 @@ import { BookingLifecycleService } from './services/booking-lifecycle.service';
 import { BookingReadsService } from './services/booking-reads.service';
 import { BookingsService } from './services/bookings.service';
 import { HoldExpiryService } from './services/hold-expiry.service';
+import { PaymentReconciliationService } from './services/payment-reconciliation.service';
 import { ResourceTransactionService } from './services/resource-transaction.service';
 
 /** Owns bookings and the rules that prevent overlaps. */
@@ -29,12 +30,13 @@ import { ResourceTransactionService } from './services/resource-transaction.serv
     BookingReadsService,
     BookingEventsService,
     HoldExpiryService,
+    PaymentReconciliationService,
     ResourceTransactionService,
     { provide: BOOKING_HISTORY_GROUP, useValue: BOOKING_HISTORY_GROUP_ID },
     BookingHistoryService,
     BookingHistoryConsumerService,
   ],
-  exports: [BookingsService, HoldExpiryService],
+  exports: [BookingsService, HoldExpiryService, PaymentReconciliationService],
 })
 export class BookingsModule implements OnModuleInit {
   constructor(private readonly schemaCheck: SchemaCheckService) {}

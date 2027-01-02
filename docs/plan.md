@@ -149,8 +149,8 @@ any money and must say so.
     with a configurable timeout. A call that exceeds it throws
     `PaymentGatewayUnavailableError` and never hangs, because a hanging call would hold
     the client's request open. The mock answers at once, so it needs no timeout.
-- **Known limit until Step 5:** if a gateway call fails and the client never repeats
-  its request, the money stays uncollected or is not returned.
+- **Limit that Step 5 removed:** if a gateway call failed and the client never repeated
+  its request, the money stayed uncollected or was not returned.
 - **Until F5:** anyone who can reach the API and knows a booking id can read,
   confirm or cancel that booking.
 
@@ -252,7 +252,8 @@ five existing tables plural names (built).
    other next check times, together with the job that uses them.
    `@@index([bookingId])` is written in the `Payment` model too. Prisma already created
    that index with the foreign key, so the line makes it visible and changes no table.
-4. Money that is owed: the reconciliation job, with growing delays and decision 4.
+4. Money that is owed: the reconciliation job, with growing delays and decision 4 (built).
+   The 7 days of decision 3 start when the booking ended.
 5. Paid holds (decision 2), the daily check (decision 1) and the alerts.
 6. A test of the whole path, and the remaining documents.
 

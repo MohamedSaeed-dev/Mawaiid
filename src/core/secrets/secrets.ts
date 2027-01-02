@@ -21,6 +21,8 @@ export class Secrets {
     readonly outboxPublisher = false,
     /** Whether this instance expires the holds that nobody competes for. */
     readonly holdExpiry = false,
+    /** Whether this instance collects and returns money that is owed. */
+    readonly paymentReconciliation = false,
   ) {}
 }
 
@@ -84,6 +86,11 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     problems.push('HOLD_EXPIRY must be on or off');
   }
 
+  const reconciliation = env['PAYMENT_RECONCILIATION'] ?? 'on';
+  if (reconciliation !== 'on' && reconciliation !== 'off') {
+    problems.push('PAYMENT_RECONCILIATION must be on or off');
+  }
+
   // Names the settings but never prints their values, which may be secret.
   if (problems.length > 0 || !paymentGateway) {
     throw new Error(`Invalid environment: ${problems.join('; ')}`);
@@ -97,5 +104,6 @@ export function readSecrets(env: NodeJS.ProcessEnv): Secrets {
     historyConsumer === 'on',
     publisher === 'on',
     holdExpiry === 'on',
+    reconciliation === 'on',
   );
 }
