@@ -35,6 +35,17 @@ Check every change against these rules before it is merged.
   shows it.
 - Nothing waits for Kafka while a resource is locked.
 
+## Payments
+
+- No gateway is called while a resource or a payment row is locked.
+- Every change of a booking's status sets the next check of its payments in the same
+  transaction.
+- Money that is owed is never given up, and a test shows what happens when the gateway
+  fails.
+- A payment becomes final only after everything that depends on it is done or logged,
+  because a final payment is never checked again.
+- What the application cannot settle is logged for a person, not decided silently.
+
 ## Recurring work
 
 - It runs as a scheduled job in `src/modules/scheduled-jobs/`, not with `setInterval` or
