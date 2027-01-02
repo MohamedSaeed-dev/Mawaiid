@@ -247,7 +247,9 @@ five existing tables plural names (built).
 
 1. Expired holds (built).
 2. The mock gateway's table (built).
-3. Payment checks: the new columns, claiming, and a read that always asks the gateway.
+3. Payment checks: the new columns, claiming, and a read that always asks the gateway
+   (built). Creating a payment or changing its booking sets its next check. Part 4 adds the
+   other next check times, together with the job that uses them.
    `@@index([bookingId])` is written in the `Payment` model too. Prisma already created
    that index with the foreign key, so the line makes it visible and changes no table.
 4. Money that is owed: the reconciliation job, with growing delays and decision 4 (built).
