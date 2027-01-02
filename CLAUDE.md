@@ -99,7 +99,7 @@ Things to know:
   ends. Write no security code of our own around it, and weaken none of its defaults.
 - Its version is pinned exactly. Before changing it, read what changed, and run the
   package's storage tests in `session-store.int-spec.ts`.
-- Only `SessionStoreService` uses the `sessions` table.
+- Only the services in `src/core/auth/` use the `sessions` table.
 - Never log or return a password, a password hash or a token.
 - Email addresses are not verified, so never use one to decide who someone is.
 
