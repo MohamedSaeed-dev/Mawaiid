@@ -2,6 +2,7 @@ import { InvalidBookingTimesError } from '../errors/booking.errors';
 import { MAX_BOOKING_HOURS } from '../constants/booking.constants';
 import type { BookingRequest } from '../interfaces/booking-request.interface';
 import type { BookingTimes } from '../interfaces/booking-times.interface';
+import type { Booking } from '../types/booking.type';
 
 /** Checks the rules that depend only on the request. */
 export function assertValidLength({ startsAt, endsAt }: BookingTimes): void {
@@ -28,6 +29,11 @@ export function assertStartsInFuture(startsAt: Date, now: Date): void {
       'The start must be in the future',
     );
   }
+}
+
+/** Whether the booking gave up its time, so that any money goes back. */
+export function hasEnded({ status }: Pick<Booking, 'status'>): boolean {
+  return status === 'CANCELLED' || status === 'EXPIRED';
 }
 
 /** Whether a repeated idempotency key came with the same request. */

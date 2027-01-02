@@ -254,7 +254,11 @@ five existing tables plural names (built).
    that index with the foreign key, so the line makes it visible and changes no table.
 4. Money that is owed: the reconciliation job, with growing delays and decision 4 (built).
    The 7 days of decision 3 start when the booking ended.
-5. Paid holds (decision 2), the daily check (decision 1) and the alerts.
+5. Paid holds (decision 2), the daily check (decision 1) and the alerts (built).
+   - An alert is an error in the log with the payment, the booking and the reason. It
+     repeats once a day until the payment is final.
+   - After a mismatch the job confirms and collects nothing. It still tries to return the
+     money of a booking that has ended, once a day if the gateway refuses.
 6. A test of the whole path, and the remaining documents.
 
 ### F7. Mark expired holds

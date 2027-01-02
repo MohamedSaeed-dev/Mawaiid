@@ -1,3 +1,5 @@
+import { PaymentMismatch } from '../../payments/enums/payment-mismatch.enum';
+
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -25,3 +27,14 @@ export const DAILY_CHECK_DELAY_MS = DAY_MS;
 export const LATE_PAYMENT_HOURLY_MS = DAY_MS;
 export const LATE_PAYMENT_HOURLY_DELAY_MS = HOUR_MS;
 export const LATE_PAYMENT_LIMIT_MS = 7 * DAY_MS;
+
+/** What an alert says about an answer that cannot be right. */
+export const MISMATCH_REASONS: Readonly<Record<PaymentMismatch, string>> = {
+  [PaymentMismatch.UnknownPayment]: 'the gateway does not know it',
+  [PaymentMismatch.OtherAmount]: 'the gateway has another amount or currency',
+  [PaymentMismatch.OtherStatus]: 'the gateway contradicts its saved status',
+};
+
+/** What an alert says when a confirmed booking no longer has its money. */
+export const REFUNDED_OUTSIDE =
+  'its money was returned outside this application, and the booking stays';

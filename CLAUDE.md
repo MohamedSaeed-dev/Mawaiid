@@ -106,6 +106,8 @@ Things to know:
 - When a confirmed booking can never be paid, end it with
   `BookingLifecycleService.endUnpaid` before saving `RELEASED` or `FAILED`. A final
   payment is never checked again, so the other order can leave it unpaid.
+- For the same reason, log the alert about a refund made outside the application before
+  saving `REFUNDED`.
 - Every gateway passes the shared tests in `payment-gateway.contract.ts`, in the
   `tests/` folder of the payments module.
 - The `mock_payments` table stands for another company's system. Only

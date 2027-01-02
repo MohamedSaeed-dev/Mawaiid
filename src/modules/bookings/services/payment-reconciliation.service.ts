@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { databaseTime } from '../../../core/database/database-time';
 import { PrismaService } from '../../../core/database/services/prisma.service';
 import { Secrets } from '../../../core/secrets/secrets';
+import type { PaymentMismatch } from '../../payments/enums/payment-mismatch.enum';
 import {
   PaymentGatewayError,
   PaymentGatewayUnavailableError,
@@ -13,16 +14,21 @@ import { PaymentsService } from '../../payments/services/payments.service';
 import type { Payment } from '../../payments/types/payment.type';
 import {
   MAX_CHECKED_PAYMENTS,
+  MISMATCH_REASONS,
   RECONCILIATION_RUN_LIMIT_MS,
+  REFUNDED_OUTSIDE,
 } from '../constants/reconciliation.constants';
 import { UnpaidOutcome } from '../enums/unpaid-outcome.enum';
+import { BookingBusyError } from '../errors/booking.errors';
+import { hasEnded } from '../rules/booking-rules';
 import { nextPaymentCheck } from '../rules/payment-check-rules';
 import type { Booking } from '../types/booking.type';
 import { BookingLifecycleService } from './booking-lifecycle.service';
 
 /**
- * Finishes what a failed gateway call or a silent client left open: collects
- * the money of confirmed bookings, and returns the money of those that ended.
+ * Finishes what a failed gateway call or a silent client left open: confirms
+ * paid holds, collects the money of confirmed bookings, and returns the money of
+ * those that ended. What it cannot fix, it logs as an alert for a person.
  */
 @Injectable()
 export class PaymentReconciliationService implements OnModuleDestroy {
@@ -72,8 +78,11 @@ export class PaymentReconciliationService implements OnModuleDestroy {
     try {
       needsPerson = await this.settle(claimed);
     } catch (error) {
-      if (!(error instanceof PaymentGatewayError)) throw error;
-      if (error instanceof PaymentGatewayUnavailableError) {
+      if (error instanceof BookingBusyError) {
+        this.log.warn(`Payment ${claimed.id} waits for a busy resource`);
+      } else if (!(error instanceof PaymentGatewayError)) {
+        throw error;
+      } else if (error instanceof PaymentGatewayUnavailableError) {
         unavailable.push(claimed.gateway);
         this.log.warn(`Payment ${claimed.id} waits for its gateway`, error);
       } else {
@@ -111,18 +120,18 @@ export class PaymentReconciliationService implements OnModuleDestroy {
     // Read after the gateway, because a request may have changed it meanwhile.
     const booking = await this.findBooking(payment.bookingId);
 
-    if (booking.status === 'CANCELLED' || booking.status === 'EXPIRED') {
-      const known =
-        answer.kind === 'status'
-          ? await this.payments.saveStatus(payment.id, answer.status)
-          : payment;
-      if (isPaid(known.status)) await this.payments.giveBack(known);
-      return false;
+    if (answer.kind === 'mismatch') {
+      return this.settleMismatch(booking, payment, answer.reason);
     }
-    if (answer.kind === 'mismatch') return true;
     if (booking.status === 'CONFIRMED') {
-      // Returned outside this application. Saving it would end the checks.
-      if (answer.status === 'REFUNDED') return true;
+      if (answer.status === 'REFUNDED') {
+        // Saved only once it is logged: a final payment is not checked again, so
+        // otherwise nobody might hear of it. If not now, the next check does it.
+        if (await this.alert(booking, payment, REFUNDED_OUTSIDE)) {
+          await this.payments.saveStatus(payment.id, answer.status);
+        }
+        return false;
+      }
       if (answer.status === 'RELEASED' || answer.status === 'FAILED') {
         // Saved last: a final payment is not checked again, so after a crash in
         // between nothing would end the booking.
@@ -135,10 +144,73 @@ export class PaymentReconciliationService implements OnModuleDestroy {
         return false;
       }
     }
-    const known = await this.payments.saveStatus(payment.id, answer.status);
-    return booking.status === 'CONFIRMED' && known.status === 'RESERVED'
-      ? this.collect(booking, known)
+    if (booking.status === 'PENDING' && isPaid(answer.status)) {
+      const result = await this.lifecycle.confirmIfPaid(booking, {
+        ...payment,
+        status: answer.status,
+      });
+      return this.moveMoney(result.booking, result.payment!);
+    }
+    return this.moveMoney(
+      booking,
+      await this.payments.saveStatus(payment.id, answer.status),
+    );
+  }
+
+  /** Collects or returns the money of a paid payment, as its booking needs. */
+  private async moveMoney(
+    booking: Booking,
+    payment: Payment,
+  ): Promise<boolean> {
+    if (hasEnded(booking)) {
+      if (isPaid(payment.status)) await this.payments.giveBack(payment);
+      return false;
+    }
+    return booking.status === 'CONFIRMED' && payment.status === 'RESERVED'
+      ? this.collect(booking, payment)
       : false;
+  }
+
+  /**
+   * Logs the mismatch and saves nothing, because the gateway's answer cannot be
+   * trusted. Only the money of a booking that has ended is still returned.
+   */
+  private async settleMismatch(
+    booking: Booking,
+    payment: Payment,
+    mismatch: PaymentMismatch,
+  ): Promise<boolean> {
+    const stands = await this.alert(
+      booking,
+      payment,
+      MISMATCH_REASONS[mismatch],
+    );
+    if (stands && hasEnded(booking)) {
+      try {
+        await this.payments.giveBack(payment);
+      } catch (error) {
+        // Refused for good, which the alert already asks a person to settle.
+        if (!(error instanceof PaymentRefusedError)) throw error;
+      }
+    }
+    return stands;
+  }
+
+  /**
+   * Logs that a person has to look at a payment, unless it changed while the
+   * gateway was asked. The answer is then out of date. Returns whether it logged.
+   */
+  private async alert(
+    booking: Booking,
+    claimed: Payment,
+    reason: string,
+  ): Promise<boolean> {
+    const { status } = await this.findPayment(claimed.id);
+    if (status !== claimed.status) return false;
+    this.log.error(
+      `Payment ${claimed.id} of booking ${booking.id} needs a person: ${reason}`,
+    );
+    return true;
   }
 
   private async collect(booking: Booking, payment: Payment): Promise<boolean> {

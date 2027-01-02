@@ -26,6 +26,7 @@ import {
   PaymentUnavailableError,
 } from '../errors/booking.errors';
 import type { PaymentResult } from '../interfaces/payment-result.interface';
+import { hasEnded } from '../rules/booking-rules';
 import { hasLapsed } from '../rules/hold-rules';
 import type { Booking } from '../types/booking.type';
 import { BookingEventsService } from './booking-events.service';
@@ -86,31 +87,9 @@ export class BookingLifecycleService {
 
   /** Confirms a hold that the customer has paid for, then collects the money. */
   async confirm(bookingId: string): Promise<Booking> {
-    const { resourceId } = await this.find(bookingId);
+    const found = await this.find(bookingId);
     const known = await this.readLatestPayment(bookingId);
-
-    const { booking, payment } = await this.transactions.run(
-      resourceId,
-      async (tx) => {
-        const { booking, now } = await this.reload(tx, bookingId);
-        const payment = known && (await this.savePayment(tx, known));
-        await this.checkIfEnded(tx, booking, payment, now);
-        if (
-          booking.status !== 'PENDING' ||
-          !payment ||
-          !isPaid(payment.status)
-        ) {
-          return { booking, payment };
-        }
-        const confirmed = await this.changeStatus(
-          tx,
-          booking,
-          'CONFIRMED',
-          now,
-        );
-        return { booking: confirmed, payment };
-      },
-    );
+    const { booking, payment } = await this.confirmIfPaid(found, known);
 
     if (booking.status === 'PENDING') {
       throw new PaymentNotCompletedError(bookingId, payment?.status ?? null);
@@ -121,6 +100,28 @@ export class BookingLifecycleService {
     this.assertNotEnded(booking);
     if (payment) await this.collect(booking, payment);
     return booking;
+  }
+
+  /**
+   * Saves the status that the gateway reported, and confirms the booking if it is
+   * still a valid hold and the payment is paid. Returns both as they are then.
+   *
+   * It moves no money. The caller does, because that asks the gateway.
+   */
+  async confirmIfPaid(
+    { id, resourceId }: Booking,
+    known: Payment | null,
+  ): Promise<{ booking: Booking; payment: Payment | null }> {
+    return this.transactions.run(resourceId, async (tx) => {
+      const { booking, now } = await this.reload(tx, id);
+      const payment = known && (await this.savePayment(tx, known));
+      await this.checkIfEnded(tx, booking, payment, now);
+      if (booking.status !== 'PENDING' || !payment || !isPaid(payment.status)) {
+        return { booking, payment };
+      }
+      const confirmed = await this.changeStatus(tx, booking, 'CONFIRMED', now);
+      return { booking: confirmed, payment };
+    });
   }
 
   /** Cancels a hold or a confirmed booking, and returns the money. */
@@ -276,13 +277,12 @@ export class BookingLifecycleService {
    */
   private async checkIfEnded(
     tx: PrismaTransaction,
-    { id, status }: Booking,
+    booking: Booking,
     payment: Payment | null,
     now: Date,
   ): Promise<void> {
-    const hasEnded = status === 'CANCELLED' || status === 'EXPIRED';
-    if (hasEnded && payment && isOpen(payment.status)) {
-      await this.paymentChecks.checkSoon([id], now, tx.orm);
+    if (hasEnded(booking) && payment && isOpen(payment.status)) {
+      await this.paymentChecks.checkSoon([booking.id], now, tx.orm);
     }
   }
 
