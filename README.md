@@ -30,6 +30,9 @@ event streaming and the transactional Outbox pattern.
   - Money is reserved first, and collected after the booking is confirmed.
   - A hold that has expired is never confirmed, and its money is returned.
   - If a gateway call fails halfway, repeating the request finishes the work.
+  - Each payment saves when it must be checked next: one minute after it is created, and
+    one minute after its booking is confirmed, cancelled or expired. Nothing runs these
+    checks yet.
 - A publisher that sends the recorded events to Kafka. It runs inside the application
   and looks for new events every second. `OUTBOX_PUBLISHER=off` turns it off.
   - Every event arrives at least once. After a crash it can arrive again, so consumers

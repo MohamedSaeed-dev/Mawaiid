@@ -7,6 +7,7 @@ import {
   PaymentRefusedError,
 } from '../../payments/errors/payment.errors';
 import { isOpen, isPaid } from '../../payments/rules/payment-rules';
+import { PaymentChecksService } from '../../payments/services/payment-checks.service';
 import { PaymentsService } from '../../payments/services/payments.service';
 import type { Payment } from '../../payments/types/payment.type';
 import { BookingEventType } from '../enums/booking-event-type.enum';
@@ -42,6 +43,7 @@ export class BookingLifecycleService {
     private readonly events: BookingEventsService,
     private readonly holdExpiry: HoldExpiryService,
     private readonly payments: PaymentsService,
+    private readonly paymentChecks: PaymentChecksService,
   ) {}
 
   /** Starts a payment for a hold, or returns the one that is already open. */
@@ -53,7 +55,7 @@ export class BookingLifecycleService {
     const { booking, payment, created } = await this.transactions.run(
       resourceId,
       async (tx) => {
-        const { booking } = await this.reload(tx, bookingId);
+        const { booking, now } = await this.reload(tx, bookingId);
         if (known) await this.savePayment(tx, known);
         const latest = await this.payments.findLatest(bookingId, tx.orm);
         if (booking.status !== 'PENDING' || (latest && isOpen(latest.status))) {
@@ -61,7 +63,7 @@ export class BookingLifecycleService {
         }
         return {
           booking,
-          payment: await this.createPayment(tx, booking),
+          payment: await this.createPayment(tx, booking, now),
           created: true,
         };
       },
@@ -83,7 +85,7 @@ export class BookingLifecycleService {
     const { booking, payment } = await this.transactions.run(
       resourceId,
       async (tx) => {
-        const { booking } = await this.reload(tx, bookingId);
+        const { booking, now } = await this.reload(tx, bookingId);
         const payment = known && (await this.savePayment(tx, known));
         if (
           booking.status !== 'PENDING' ||
@@ -92,7 +94,12 @@ export class BookingLifecycleService {
         ) {
           return { booking, payment };
         }
-        const confirmed = await this.changeStatus(tx, booking, 'CONFIRMED');
+        const confirmed = await this.changeStatus(
+          tx,
+          booking,
+          'CONFIRMED',
+          now,
+        );
         return { booking: confirmed, payment };
       },
     );
@@ -123,7 +130,12 @@ export class BookingLifecycleService {
         if (booking.status !== 'PENDING' && booking.status !== 'CONFIRMED') {
           return { booking, payment };
         }
-        const cancelled = await this.changeStatus(tx, booking, 'CANCELLED');
+        const cancelled = await this.changeStatus(
+          tx,
+          booking,
+          'CANCELLED',
+          now,
+        );
         return { booking: cancelled, payment };
       },
     );
@@ -156,10 +168,10 @@ export class BookingLifecycleService {
     const cancelledHere = await this.transactions.run(
       resourceId,
       async (tx) => {
-        const { booking } = await this.reload(tx, id);
+        const { booking, now } = await this.reload(tx, id);
         // Cancelling returns the money, which also makes collecting fail.
         if (booking.status !== 'CONFIRMED') return false;
-        await this.changeStatus(tx, booking, 'CANCELLED');
+        await this.changeStatus(tx, booking, 'CANCELLED', now);
         return true;
       },
     );
@@ -194,10 +206,15 @@ export class BookingLifecycleService {
     return { booking: expired!, now };
   }
 
+  /**
+   * Also has the payment checked soon, so that a gateway call that fails after
+   * this is found even if the client never repeats its request.
+   */
   private async changeStatus(
     tx: PrismaTransaction,
     { id }: Booking,
     status: 'CONFIRMED' | 'CANCELLED',
+    now: Date,
   ): Promise<Booking> {
     const [changed] = await tx.orm.public.Booking.where({ id }).updateAll({
       status,
@@ -209,12 +226,14 @@ export class BookingLifecycleService {
       CANCELLED: BookingEventType.Cancelled,
     };
     await this.events.record(tx, eventTypes[status], [changed!]);
+    await this.paymentChecks.checkSoon([id], now, tx.orm);
     return changed!;
   }
 
   private async createPayment(
     tx: PrismaTransaction,
     { id, resourceId }: Booking,
+    now: Date,
   ): Promise<Payment> {
     const resource = await tx.orm.public.Resource.where({
       id: resourceId,
@@ -222,6 +241,7 @@ export class BookingLifecycleService {
     const { priceMinor, currency } = resource!;
     return this.payments.create(
       { bookingId: id, amountMinor: priceMinor, currency },
+      now,
       tx.orm,
     );
   }
