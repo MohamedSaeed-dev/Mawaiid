@@ -25,6 +25,7 @@ import {
 } from './database';
 import { createTestKafka, readTopic, testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
+import { signInAs } from './sign-in';
 
 // A database of its own, because a publisher takes every event it finds.
 const databaseName = 'mawaiid_publisher_test';
@@ -259,6 +260,7 @@ describe('Outbox publisher', () => {
   it('fills the history of a booking that was made and cancelled', async () => {
     const app = await startApplication(createSecrets(undefined, true));
     const resourceId = await createResource();
+    const { headers } = await signInAs(app, 'CUSTOMER');
     const created = await app.inject({
       method: 'POST',
       url: '/bookings',
@@ -267,14 +269,15 @@ describe('Outbox publisher', () => {
         startsAt: '2030-01-01T10:00:00Z',
         endsAt: '2030-01-01T11:00:00Z',
       },
-      headers: { 'idempotency-key': randomUUID() },
+      headers: { ...headers, 'idempotency-key': randomUUID() },
     });
     const url = `/bookings/${created.json().data.id}`;
-    await app.inject({ method: 'POST', url: `${url}/cancel` });
+    await app.inject({ method: 'POST', url: `${url}/cancel`, headers });
 
     const readEvents = async (): Promise<unknown[]> =>
-      (await app.inject({ method: 'GET', url: `${url}/history` })).json().data
-        .events;
+      (
+        await app.inject({ method: 'GET', url: `${url}/history`, headers })
+      ).json().data.events;
     while ((await readEvents()).length < 2) await wait(100);
 
     expect(await readEvents()).toEqual([

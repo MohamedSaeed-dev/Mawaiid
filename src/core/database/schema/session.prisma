@@ -1,6 +1,6 @@
 // use prisma-8
 
-// Someone who is signed in. Only src/core/auth uses this table, and
+// Someone who is signed in. Only SessionStoreService uses this table, and
 // SessionService of @nestjs/authentication decides what is in it. All its times
 // come from the application's clock.
 model Session {
