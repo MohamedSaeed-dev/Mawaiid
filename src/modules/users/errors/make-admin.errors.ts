@@ -9,3 +9,10 @@ export class InvalidAccountIdError extends MakeAdminError {
     );
   }
 }
+
+/** No account has the id. */
+export class AccountNotFoundError extends MakeAdminError {
+  constructor(id: string) {
+    super(`No account has the id ${id}`);
+  }
+}
