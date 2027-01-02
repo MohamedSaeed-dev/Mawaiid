@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'ea9bd90ffa5545c5fe997fd5d427d5342404e7f7b7ea4a8ae93f3f2a4b38cc8d'>;
+  StorageHashBase<'eb304915255bd9dcbbb05eabbdc06a84d8715e8afd0abbdae27a3328330e6209'>;
 export type ExecutionHash =
   ExecutionHashBase<'fbed91210af20e289b9a59fc2bb4c17a25185965d6a526b8029ebe2fd2f99b68'>;
 export type ProfileHash =
@@ -299,6 +299,13 @@ type FieldTypeOverrides = {
           readonly input: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
         };
       };
+      readonly MockPayment: {
+        readonly status: {
+          readonly output:
+            'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
+          readonly input: 'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
+        };
+      };
       readonly Payment: {
         readonly status: {
           readonly output:
@@ -331,6 +338,12 @@ type ColumnTypeOverrides = {
       readonly status: {
         readonly output: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
         readonly input: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
+      };
+    };
+    readonly mock_payments: {
+      readonly status: {
+        readonly output: 'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
+        readonly input: 'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
       };
     };
     readonly payments: {
@@ -379,6 +392,14 @@ export namespace Models {
     sequence: FieldOutputTypes['public']['BookingHistory']['sequence'];
     readonly [RelationKeys]?: never;
   };
+  export type public_MockPayment = {
+    amountMinor: FieldOutputTypes['public']['MockPayment']['amountMinor'];
+    createdAt: FieldOutputTypes['public']['MockPayment']['createdAt'];
+    currency: FieldOutputTypes['public']['MockPayment']['currency'];
+    id: FieldOutputTypes['public']['MockPayment']['id'];
+    status: FieldOutputTypes['public']['MockPayment']['status'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_OutboxEvent = {
     aggregateId: FieldOutputTypes['public']['OutboxEvent']['aggregateId'];
     aggregateType: FieldOutputTypes['public']['OutboxEvent']['aggregateType'];
@@ -423,6 +444,7 @@ export declare const models: {
   public: {
     Booking: Models.public_Booking;
     BookingHistory: Models.public_BookingHistory;
+    MockPayment: Models.public_MockPayment;
     OutboxEvent: Models.public_OutboxEvent;
     Payment: Models.public_Payment;
     Resource: Models.public_Resource;
@@ -593,6 +615,47 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly mock_payments: {
+              columns: {
+                readonly amount_minor: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly currency: {
+                  readonly dataType: 'pg/char';
+                  readonly codecId: 'sql/char@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly length: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly outbox_events: {
               columns: {
@@ -881,6 +944,10 @@ type ContractBase = Omit<
       readonly model: 'BookingHistory';
     };
     readonly bookings: { readonly namespace: 'public' & NamespaceId; readonly model: 'Booking' };
+    readonly mock_payments: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'MockPayment';
+    };
     readonly outbox_events: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'OutboxEvent';
@@ -1029,6 +1096,50 @@ type ContractBase = Omit<
                 readonly eventType: { readonly column: 'event_type' };
                 readonly recordedAt: { readonly column: 'recorded_at' };
                 readonly sequence: { readonly column: 'sequence' };
+              };
+            };
+          };
+          readonly MockPayment: {
+            readonly fields: {
+              readonly amountMinor: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly currency: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/char@1';
+                  readonly typeParams: { readonly length: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'mock_payments';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly amountMinor: { readonly column: 'amount_minor' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly currency: { readonly column: 'currency' };
+                readonly id: { readonly column: 'id' };
+                readonly status: { readonly column: 'status' };
               };
             };
           };

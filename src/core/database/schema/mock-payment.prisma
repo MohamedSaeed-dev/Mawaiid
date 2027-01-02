@@ -1,0 +1,15 @@
+// use prisma-8
+
+// What the mock payment gateway remembers about its payments. It stands for
+// another company's system, so only MockPaymentGateway uses it, and nothing
+// links it to the payments table.
+model MockPayment {
+  // The gateway's own id for the payment.
+  id          String                           @id
+  status      PaymentStatus
+  amountMinor Int                              @map("amount_minor")
+  currency    String(storage: char, length: 3)
+  createdAt   DateTime                         @default(now()) @map("created_at")
+
+  @@map("mock_payments")
+}

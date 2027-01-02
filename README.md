@@ -24,7 +24,8 @@ event streaming and the transactional Outbox pattern.
     confirm or cancel it.
 - A fixed price for one booking, saved on each resource.
 - An interface that any payment gateway can implement, with a mock that moves no
-  money as its only implementation.
+  money as its only implementation. The mock keeps its payments in a table of its own, so
+  it still knows them after a restart, and every instance sees the same ones.
 - Paying for a hold, confirming it and cancelling it.
   - Money is reserved first, and collected after the booking is confirmed.
   - A hold that has expired is never confirmed, and its money is returned.
