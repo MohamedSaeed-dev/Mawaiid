@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
+import { Test } from '@nestjs/testing';
 import { Client } from 'pg';
+import { AppModule } from '../../src/app.module';
+import { Secrets } from '../../src/core/secrets/secrets';
 import { makeAdmin } from '../../src/make-admin';
 import { testDatabaseUrl } from './database';
+import { testKafkaBrokers } from './kafka';
+import { COURT } from './resources';
+import { signInAs } from './sign-in';
 import { createUser } from './users';
 
 describe('The make-admin command', () => {
@@ -43,6 +50,37 @@ describe('The make-admin command', () => {
     expect(await roleOf(id)).toBe('ADMIN');
     expect(await roleOf(other)).toBe('CUSTOMER');
     expect(output).toHaveBeenCalledWith(`The account ${id} is an admin`);
+  });
+
+  it('counts from the next request of a token that already exists', async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(Secrets)
+      .useValue(
+        new Secrets(3000, testDatabaseUrl(), 15, 'mock', testKafkaBrokers()),
+      )
+      .compile();
+    const app = moduleRef.createNestApplication<NestNodeApplication>(
+      new NodeAdapter(),
+    );
+    try {
+      await app.init();
+      const { id, headers } = await signInAs(app, 'CUSTOMER');
+      const create = async (): Promise<number> =>
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/resources',
+            payload: COURT,
+            headers,
+          })
+        ).statusCode;
+
+      expect(await create()).toBe(403);
+      expect(await makeAdmin([id])).toBe(0);
+      expect(await create()).toBe(201);
+    } finally {
+      await app.close();
+    }
   });
 
   it('can be repeated', async () => {

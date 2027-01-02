@@ -33,6 +33,19 @@ export const badRequestSchema = envelope(
   }),
 );
 
+/** 401: who the client is, is not known. One structure per code. */
+export const unauthorizedSchema = z.strictObject({
+  success: z.literal(false),
+  statusCode: z.literal(401),
+  error: z.discriminatedUnion('code', [
+    errorBody(ErrorCode.SignInRequired, z.null()),
+    errorBody(ErrorCode.SignInFailed, z.null()),
+  ]),
+});
+
+/** 403: the signed-in user may not do this. */
+export const forbiddenSchema = envelope(403, ErrorCode.NotAllowed, z.null());
+
 /** 404: what was not found. */
 export const notFoundSchema = envelope(
   404,
@@ -43,7 +56,7 @@ export const notFoundSchema = envelope(
   }),
 );
 
-/** 409: why the booking's state does not allow it. One structure per code. */
+/** 409: what stands in the way of the request. One structure per code. */
 export const conflictSchema = z.strictObject({
   success: z.literal(false),
   statusCode: z.literal(409),
@@ -76,6 +89,7 @@ export const conflictSchema = z.strictObject({
         paymentStatus: z.enum(PAYMENT_STATUSES).nullable(),
       }),
     ),
+    errorBody(ErrorCode.EmailTaken, z.null()),
   ]),
 });
 
@@ -105,6 +119,8 @@ export const unavailableSchema = envelope(
 /** The body of every failed answer that the API defines. */
 export const errorEnvelopeSchema = z.discriminatedUnion('statusCode', [
   badRequestSchema,
+  unauthorizedSchema,
+  forbiddenSchema,
   notFoundSchema,
   conflictSchema,
   unprocessableSchema,

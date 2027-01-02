@@ -20,6 +20,7 @@ import {
 } from './database';
 import { createTestKafka, testKafkaBrokers } from './kafka';
 import { COURT } from './resources';
+import { signInAs } from './sign-in';
 
 // A database of its own, because the jobs handle every row they find.
 const databaseName = 'mawaiid_whole_path_test';
@@ -35,6 +36,8 @@ describe('The path from a request to its money and history', () => {
   const admin = createTestKafka().admin();
   const apps: NestNodeApplication[] = [];
   let db: Client;
+  let signedIn: { authorization: string };
+  let asAdmin: { authorization: string };
 
   const startApplication = async (): Promise<void> => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -72,6 +75,8 @@ describe('The path from a request to its money and history', () => {
     await admin.connect();
     await startApplication();
     await startApplication();
+    signedIn = (await signInAs(apps[0]!, 'CUSTOMER')).headers;
+    asAdmin = (await signInAs(apps[0]!, 'ADMIN')).headers;
   }, 60_000);
 
   afterAll(async () => {
@@ -100,16 +105,17 @@ describe('The path from a request to its money and history', () => {
       method: 'POST',
       url,
       payload,
-      headers,
+      headers: { ...signedIn, ...headers },
     });
     return { status: answer.statusCode, data: answer.json().data };
   };
 
   const get = async (url: string) =>
-    (await apps[0]!.inject({ method: 'GET', url })).json().data;
+    (await apps[0]!.inject({ method: 'GET', url, headers: signedIn })).json()
+      .data;
 
   const createResource = async (): Promise<string> =>
-    (await post('/resources', COURT)).data.id;
+    (await post('/resources', COURT, asAdmin)).data.id;
 
   const book = (resourceId: string, day = 1) =>
     post(

@@ -1,8 +1,9 @@
 # Plan after Step 2
 
 **Built so far:** the workflow of F1, F2, the local connections rule, Step 3 (F8 and
-F3), Step 4 (F4) and Step 5 (F7 and payment reconciliation). This file schedules the
-work that comes after Step 2 (booking creation). `README.md` describes what exists.
+F3), Step 4 (F4), Step 5 (F7 and payment reconciliation) and the accounts of Step 6
+(F5). This file schedules the work that comes after Step 2 (booking creation).
+`README.md` describes what exists.
 
 Mohamed's review of Steps 1 and 2 on 1 January 2027 produced eight findings. They
 keep their numbers here, F1 to F8. The reasons are from that review. The notes on
@@ -27,8 +28,8 @@ already gave on 1 January 2027:
 | Step 4 | F4. Outbox publisher, safe with several instances, with retention (built) | **Yes: Step 1 outbox table** |
 | Step 5 | F7. Background job: mark expired holds (built) | No: completes the approved option C |
 | Step 5, required before Step 8 | Background job: payment reconciliation (built) | Small: two payment columns, and the Step 3 promise about confirming |
-| Step 6, deployment gate | F5. Authentication and ownership | **Yes: Step 2 idempotency keys, and F2** |
-| Step 7, deployment gate | F6. Hold-abuse protection | **Yes: Step 2 locking** |
+| Step 6, deployment gate | F5. Authentication and ownership (part 1 of 5 built) | **Yes: Step 2 idempotency keys, and F2** |
+| Step 7, deployment gate | F6. Hold-abuse protection, and limits on sign-in and sign-up | **Yes: Step 2 locking** |
 | After Step 7 | Monitoring | Small: answers without the envelope, and a request id in the outbox table |
 | After monitoring | Load test, first run on a development machine | No, unless the results call for it |
 | After the load test | Deployment, then the load test again on the server | Small: how the application is configured and started |
@@ -315,7 +316,7 @@ five existing tables plural names (built).
 - **No internet exposure until F5 and F6 are done.** This covers every kind of public
   access, including a temporary tunnel to a development machine. The hosting provider
   does not matter to this rule.
-- **No exposure to the local network either, until F5 exists.** The API binds to
+- **No exposure to the local network either, until the deployment step.** The API binds to
   `127.0.0.1` only, as the next section describes.
 
 ### Local connections only
@@ -326,36 +327,70 @@ five existing tables plural names (built).
 - **Reason:** there is no authentication, so other devices must not reach the API.
 - **Design change, small:** the address the application listens on at startup.
 - **Note:** a container that listens only on its own `127.0.0.1` cannot be reached
-  through a published port. The proposal is that F5 makes the address a setting,
-  with `127.0.0.1` as its default.
+  through a published port. The deployment step makes the address a setting (decision 9
+  of Step 6), so that no setting can open the API before Step 7 is done.
 
 ### Step 6, F5. Authentication and ownership
 
 - **Work:** bookings belong to an authenticated user, idempotency keys are scoped to
-  the user, and creating resources is restricted.
+  the user, and only admins create resources.
 - **Reason:** until this exists, the API is open to anyone.
 - **Design change, the largest to Step 2:**
-  - Bookings have no owner column. Adding one needs a rule for existing bookings.
+  - Every booking gets an owner, `user_id`.
   - The key is unique across all bookings. It becomes unique for each user, which
-    replaces `bookings_idempotency_key_key`, the lookup of repeated requests and the
-    handling of that database error. **The startup check from F2 must change in the
-    same step.**
-  - The Step 3 endpoints need ownership checks.
-  - Step 8 adds an endpoint that a payment gateway calls without a user.
-  - 401 and 403 need their own error structures.
-- **Decisions:**
-  - How users sign in.
-  - Who may create resources.
-  - Whether another user's booking answers 403 or 404.
-  - What happens to bookings made without an owner.
+    replaces `bookings_idempotency_key_key`. `REQUIRED_CONSTRAINTS`, the lookup of
+    repeated requests and the handling of that database error change in the same pull
+    request, or the application does not start.
+  - The Step 3 endpoints get ownership checks. The jobs do not.
+- **Decided** on 2 January 2027:
+  1. Users sign in with an email address and a password, through NestJS's own package
+     `@nestjs/authentication`. Its version is pinned exactly.
+  2. A signed-in client sends a random token in the `Authorization` header. Only the
+     token's hash is saved. A session ends after 1 day, and after 8 hours without use.
+     The package's defaults are 7 days and 1 day.
+  3. Anyone can create an account.
+  4. Only admins create resources. A command on the server makes an account an admin. It
+     takes the account's id and never the email address, because addresses are not
+     verified.
+  5. Another user's booking answers 404, the same as a booking that does not exist.
+  6. Bookings made before this step go to one placeholder account that cannot sign in.
+  7. Events say nothing about the user yet, and never contain the email address.
+  8. Every request needs a signed-in user, except sign-up, sign-in and availability.
+  9. The application listens on `127.0.0.1` only, until the deployment step.
+  10. The package hashes passwords with scrypt at N=2^14, r=8 and p=5, which needs 16 MiB
+      for each. Passwords have 15 to 128 characters.
+- **Hard gate, passed:** the package was to be used only if its own storage tests passed on
+  PostgreSQL, without weakening one of its defaults and without security code of our own
+  around it. Otherwise our own code would have replaced it, with the same design.
+  - Its seven session tests pass, including the three with simultaneous requests.
+  - A token is 256 bits from Node's cryptographic random generator. A test fails if a
+    later version of the package changes that.
+- **Build order**, one pull request each:
+  1. Accounts: the package, the `users` and `sessions` tables, password hashing and the
+     hourly cleanup (built). Nothing changes for clients. The package's check on every
+     request stays off until part 2, because nobody can sign in before.
+  2. Signing in: the `/auth` requests, the check on every request, and the 401, 403 and
+     409 answers.
+  3. Ownership: the owner of each booking, and keys for each user.
+  4. Admins: only they create resources, and the command that makes one.
+  5. Finish: the list of who may call each route, the whole-path test with two users, and
+     the remaining documents.
+
+  Parts 3 and 4 can be built at the same time, after part 2.
+- **Not planned yet:** deleting an account, a list of my bookings, and tools for admins to
+  manage bookings. Verifying addresses and resetting a password are entry conditions for
+  live payments, in Step 8.
 
 ### Step 7, F6. Hold-abuse protection
 
-- **Work:** rate limiting on `POST /bookings` and `POST /resources`, and a cap on the
-  unpaid holds that one client has at the same time. Creating a resource makes no
-  hold, so the cap applies to bookings only.
+- **Work:**
+  - Rate limiting on `POST /bookings` and `POST /resources`, and a cap on the unpaid
+    holds that one client has at the same time. Creating a resource makes no hold, so the
+    cap applies to bookings only.
+  - Limits on sign-in and sign-up (decided on 2 January 2027).
 - **Reason:** otherwise anyone can lock up a resource's availability with free
-  15-minute holds.
+  15-minute holds. Without a limit on sign-in, nothing stops someone from guessing
+  passwords. Without one on sign-up, one person can avoid the cap with many accounts.
 - **Design change, to Step 2 locking:** the resource lock does not cover one client
   booking different resources at the same time. Each request could count the holds
   before the other is saved, and both could pass the cap. Creation needs a second
@@ -363,6 +398,9 @@ five existing tables plural names (built).
   the same order, or they can deadlock.
 - **Notes:**
   - It comes after F5, which says who the client is.
+  - Nobody is signed in yet at sign-in and sign-up, so their limits cannot count by user.
+    The limit on sign-up counts by network address.
+  - Availability needs no sign-in, so it should have a limit too.
   - An expired hold that still reads `PENDING` does not count toward the cap.
   - A repeated request that returns its original booking does not count as a new
     hold.
@@ -446,7 +484,8 @@ five existing tables plural names (built).
   the project's finish line.
 - **Requires:** F5, F6 and monitoring. It also needs the server, which does not exist
   yet. The steps before this one do not wait for it.
-- **Design change, small:** the listening address becomes a setting, as proposed for F5.
+- **Design change, small:** the listening address becomes a setting, which Step 6 left to
+  this step.
   Migrations run before each start, because the application refuses to start without
   them.
 - **Notes:**
@@ -480,6 +519,10 @@ five existing tables plural names (built).
   Real test payments then come earlier, but the step is split in two.
 - **Requires:** payment reconciliation from Step 5, before this step handles real
   money.
+- **Entry conditions for live payments** (decided on 2 January 2027):
+  - Email addresses are verified, and a forgotten password can be reset. The application
+    sends no email yet.
+  - The session policy of Step 6 is checked again: 1 day in total and 8 hours without use.
 - **Design change:** none expected to the payment table. Step 3 added the gateway's
   name, its payment id, and statuses for amounts that are reserved, released or
   refunded.
@@ -495,7 +538,8 @@ five existing tables plural names (built).
     shared tests check this when `neverAnswers` is supplied, so Moyasar's must supply it.
   - **Card data.** The customer's device sends it directly to Moyasar. It must never
     pass through this API.
-  - **Live payments** are not part of this step. They need their own decision.
+  - **Live payments** are not part of this step. They need their own decision, and the
+    entry conditions above.
   - **Webhook.** Moyasar calls it without a user, so F5 must leave room for an
     endpoint that checks the webhook's secret instead. The same event can arrive more
     than once. The amount, currency and state are checked with Moyasar before a

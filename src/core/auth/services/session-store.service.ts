@@ -24,9 +24,16 @@ export class SessionStoreService implements SessionStore {
     storage.registerSource({ sessions: this });
   }
 
+  /** Reads the user with it, so that checking a request takes one query. */
   async getSession(id: string): Promise<SessionRecord | undefined> {
-    const row = await this.sessions.where({ id }).first();
-    return row ? toRecord(row) : undefined;
+    const row = await this.sessions
+      .where({ id })
+      .include('user', (user) => user.select('id', 'email', 'role'))
+      .first();
+    // A session without a user cannot exist, because deleting a user ends them.
+    if (!row?.user) return undefined;
+    const { user, ...session } = row;
+    return { ...toRecord(session), extra: user };
   }
 
   async createSession({

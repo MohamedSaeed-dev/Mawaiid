@@ -33,6 +33,28 @@ export class ErrorEnvelopeFilter extends BaseExceptionFilter {
         },
       });
     }
+    if (status === 401) {
+      return new ApiException({
+        success: false,
+        statusCode: 401,
+        error: {
+          code: ErrorCode.SignInRequired,
+          message: 'Sign in to do this',
+          details: null,
+        },
+      });
+    }
+    if (status === 403) {
+      return new ApiException({
+        success: false,
+        statusCode: 403,
+        error: {
+          code: ErrorCode.NotAllowed,
+          message: 'Your account may not do this',
+          details: null,
+        },
+      });
+    }
     if (status === 404) {
       const { method, url } = host.switchToHttp().getRequest<NodeRequest>();
       const path = url?.split('?')[0];

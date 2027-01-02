@@ -1,4 +1,11 @@
-import { Body, Controller, Post, SerializeOptions } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Post,
+  SerializeOptions,
+  UseGuards,
+} from '@nestjs/common';
+import { AdminGuard } from '../../../core/auth/guards/admin.guard';
 import {
   createResourceSchema,
   type CreateResourceDto,
@@ -14,6 +21,7 @@ export class ResourcesController {
   constructor(private readonly resources: ResourcesService) {}
 
   @Post()
+  @UseGuards(AdminGuard)
   @SerializeOptions({ schema: resourceResponseSchema })
   async create(
     @Body({ schema: createResourceSchema }) body: CreateResourceDto,
