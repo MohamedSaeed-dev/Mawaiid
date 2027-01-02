@@ -27,5 +27,5 @@ model OutboxEvent {
   @@index([resourceId, sequence], where: sql`(published = false)`, name: "outbox_event_unpublished")
   // Finds old published events to delete.
   @@index([publishedAt], where: sql`(published = true)`, name: "outbox_event_published")
-  @@map("outbox_event")
+  @@map("outbox_events")
 }

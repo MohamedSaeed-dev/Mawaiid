@@ -14,5 +14,5 @@ model Resource {
 
   @@check(expression: sql`price_minor > 0`, name: "resource_price_positive")
   @@check(expression: sql`currency ~ '^[A-Z]{3}$'`, name: "resource_currency_format")
-  @@map("resource")
+  @@map("resources")
 }

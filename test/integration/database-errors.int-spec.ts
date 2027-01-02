@@ -57,7 +57,7 @@ describe('PostgreSQL errors through Prisma', () => {
     await book(resourceId, 10, key);
     await expect(book(resourceId, 12, key)).rejects.toMatchObject({
       sqlState: '23505',
-      constraint: 'booking_idempotency_key_key',
+      constraint: 'bookings_idempotency_key_key',
     });
   });
 

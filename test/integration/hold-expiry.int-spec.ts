@@ -75,7 +75,9 @@ describe('Hold expiry', () => {
   beforeEach(async () => {
     jest.spyOn(Logger.prototype, 'log').mockReturnValue();
     jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
-    await db.query('TRUNCATE resource, booking, payment, outbox_event CASCADE');
+    await db.query(
+      'TRUNCATE resources, bookings, payments, outbox_events CASCADE',
+    );
   });
 
   afterEach(() => {
@@ -84,7 +86,7 @@ describe('Hold expiry', () => {
 
   const createResource = async (): Promise<string> => {
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO resource (name, price_minor, currency)
+      `INSERT INTO resources (name, price_minor, currency)
        VALUES ('Court', 10000, 'SAR') RETURNING id`,
     );
     return rows[0]!.id;
@@ -97,7 +99,7 @@ describe('Hold expiry', () => {
     { status = 'PENDING', count = 1, day = 1 } = {},
   ): Promise<string[]> => {
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO booking (resource_id, starts_at, ends_at, status, expires_at)
+      `INSERT INTO bookings (resource_id, starts_at, ends_at, status, expires_at)
        SELECT $1, start, start + interval '1 minute', $2, now() + $3::interval
        FROM (
          SELECT '2030-01-01T00:00:00Z'::timestamptz
@@ -113,7 +115,7 @@ describe('Hold expiry', () => {
   const statusOf = async (id: string) =>
     (
       await db.query<{ status: string }>(
-        'SELECT status FROM booking WHERE id = $1',
+        'SELECT status FROM bookings WHERE id = $1',
         [id],
       )
     ).rows[0]!.status;
@@ -121,14 +123,14 @@ describe('Hold expiry', () => {
   const countPending = async () =>
     (
       await db.query<{ count: number }>(
-        `SELECT count(*)::int AS count FROM booking WHERE status = 'PENDING'`,
+        `SELECT count(*)::int AS count FROM bookings WHERE status = 'PENDING'`,
       )
     ).rows[0]!.count;
 
   const events = async () =>
     (
       await db.query<{ aggregate_id: string; event_type: string }>(
-        'SELECT aggregate_id, event_type FROM outbox_event',
+        'SELECT aggregate_id, event_type FROM outbox_events',
       )
     ).rows;
 
@@ -197,7 +199,7 @@ describe('Hold expiry', () => {
     expect(expired).toHaveLength(50);
     const { rows } = await db.query(
       `SELECT resource_id, aggregate_type, aggregate_id, event_type, payload
-       FROM outbox_event ORDER BY sequence`,
+       FROM outbox_events ORDER BY sequence`,
     );
     expect(rows).toEqual(
       expired.map(({ id, startsAt, endsAt, expiresAt }) => ({
@@ -244,12 +246,12 @@ describe('Hold expiry', () => {
       const holder = await connect();
       try {
         await holder.query('BEGIN');
-        await holder.query('SELECT FROM resource WHERE id = $1 FOR UPDATE', [
+        await holder.query('SELECT FROM resources WHERE id = $1 FOR UPDATE', [
           resourceId,
         ]);
         const run = instances[0]!.expiry.expireOverdueHolds();
         await waitUntilBlockedBy(holder);
-        await holder.query('UPDATE booking SET status = $1 WHERE id = $2', [
+        await holder.query('UPDATE bookings SET status = $1 WHERE id = $2', [
           status,
           id,
         ]);
@@ -272,7 +274,7 @@ describe('Hold expiry', () => {
     const holder = await connect();
     try {
       await holder.query('BEGIN');
-      await holder.query('SELECT FROM resource WHERE id = $1 FOR UPDATE', [
+      await holder.query('SELECT FROM resources WHERE id = $1 FOR UPDATE', [
         busy,
       ]);
       await instances[0]!.expiry.expireOverdueHolds();
@@ -314,7 +316,7 @@ describe('Hold expiry', () => {
     const holder = await connect();
     try {
       await holder.query('BEGIN');
-      await holder.query('SELECT FROM resource WHERE id = $1 FOR UPDATE', [
+      await holder.query('SELECT FROM resources WHERE id = $1 FOR UPDATE', [
         resourceId,
       ]);
       void job.fireOnTick();

@@ -85,11 +85,11 @@ export class OutboxPublisherService {
         SELECT event.resource_id AS id
         FROM (
           SELECT DISTINCT ON (resource_id) sequence
-          FROM public.outbox_event
+          FROM public.outbox_events
           WHERE published = false
           ORDER BY resource_id, sequence
         ) AS first
-        JOIN public.outbox_event AS event ON event.sequence = first.sequence
+        JOIN public.outbox_events AS event ON event.sequence = first.sequence
         WHERE event.published = false
           AND (event.next_attempt_at IS NULL
             OR event.next_attempt_at <= clock_timestamp())

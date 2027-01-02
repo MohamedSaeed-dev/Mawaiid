@@ -82,7 +82,7 @@ any money and must say so.
 
 - **Built:** before the application opens its port, it looks in `pg_constraint` for the
   exclusion constraint `booking_no_overlap` and the unique constraint
-  `booking_idempotency_key_key`. If either is missing, it stops with one error that
+  `bookings_idempotency_key_key`. If either is missing, it stops with one error that
   names everything missing.
 - **Reason:** Prisma cannot see the exclusion constraint. Before this, only
   documentation and the integration tests protected it, and neither checks the
@@ -240,8 +240,8 @@ Two scheduled jobs: one marks expired holds (F7), and one reconciles payments.
    migration fills from the payments that exist. In memory it forgets them after a
    restart, and a second instance never knows them.
 
-**Build order**, one pull request each. Before part 2, a pull request of its own gives the
-five existing tables plural names.
+**Build order**, one pull request each. Before part 2, a pull request of its own gave the
+five existing tables plural names (built).
 
 1. Expired holds (built).
 2. The mock gateway's table.
@@ -316,7 +316,7 @@ five existing tables plural names.
 - **Design change, the largest to Step 2:**
   - Bookings have no owner column. Adding one needs a rule for existing bookings.
   - The key is unique across all bookings. It becomes unique for each user, which
-    replaces `booking_idempotency_key_key`, the lookup of repeated requests and the
+    replaces `bookings_idempotency_key_key`, the lookup of repeated requests and the
     handling of that database error. **The startup check from F2 must change in the
     same step.**
   - The Step 3 endpoints need ownership checks.

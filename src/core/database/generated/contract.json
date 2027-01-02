@@ -4,23 +4,23 @@
   "target": "postgres",
   "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
-    "booking": {
-      "model": "Booking",
-      "namespace": "public"
-    },
-    "booking_history": {
+    "booking_histories": {
       "model": "BookingHistory",
       "namespace": "public"
     },
-    "outbox_event": {
+    "bookings": {
+      "model": "Booking",
+      "namespace": "public"
+    },
+    "outbox_events": {
       "model": "OutboxEvent",
       "namespace": "public"
     },
-    "payment": {
+    "payments": {
       "model": "Payment",
       "namespace": "public"
     },
-    "resource": {
+    "resources": {
       "model": "Resource",
       "namespace": "public"
     }
@@ -232,7 +232,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "booking"
+              "table": "bookings"
             }
           },
           "BookingHistory": {
@@ -296,7 +296,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "booking_history"
+              "table": "booking_histories"
             }
           },
           "OutboxEvent": {
@@ -436,7 +436,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "outbox_event"
+              "table": "outbox_events"
             }
           },
           "Payment": {
@@ -569,7 +569,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "payment"
+              "table": "payments"
             }
           },
           "Resource": {
@@ -665,7 +665,7 @@
                 }
               },
               "namespaceId": "public",
-              "table": "resource"
+              "table": "resources"
             }
           }
         }
@@ -683,7 +683,57 @@
             }
           },
           "table": {
-            "booking": {
+            "booking_histories": {
+              "columns": {
+                "booking_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "event_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "event_type": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "recorded_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "sequence": {
+                  "codecId": "pg/int8@1",
+                  "dataType": "pg/int8",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "booking_id",
+                    "sequence"
+                  ],
+                  "name": "booking_history_booking_order_682f0c48",
+                  "prefix": "booking_history_booking_order",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "event_id"
+                ]
+              },
+              "uniques": []
+            },
+            "bookings": {
               "checks": [
                 {
                   "expression": "starts_at < ends_at",
@@ -692,8 +742,8 @@
                 },
                 {
                   "expression": "\"status\" IN ('PENDING', 'CONFIRMED', 'CANCELLED', 'EXPIRED')",
-                  "name": "booking_status_check_62239f48",
-                  "prefix": "booking_status_check"
+                  "name": "bookings_status_check_62239f48",
+                  "prefix": "bookings_status_check"
                 }
               ],
               "columns": {
@@ -783,7 +833,7 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "booking_resource_id_idx_627572c9"
+                    "name": "bookings_resource_id_idx_627572c9"
                   },
                   "onDelete": "restrict",
                   "source": {
@@ -791,14 +841,14 @@
                       "resource_id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "booking"
+                    "tableName": "bookings"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "resource"
+                    "tableName": "resources"
                   }
                 }
               ],
@@ -816,8 +866,8 @@
                   "columns": [
                     "resource_id"
                   ],
-                  "name": "booking_resource_id_idx_627572c9",
-                  "prefix": "booking_resource_id_idx",
+                  "name": "bookings_resource_id_idx_627572c9",
+                  "prefix": "bookings_resource_id_idx",
                   "unique": false
                 }
               ],
@@ -834,57 +884,7 @@
                 }
               ]
             },
-            "booking_history": {
-              "columns": {
-                "booking_id": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                },
-                "event_id": {
-                  "codecId": "pg/uuid@1",
-                  "dataType": "pg/uuid",
-                  "nullable": false
-                },
-                "event_type": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": false
-                },
-                "recorded_at": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "nullable": false,
-                  "typeParams": {
-                    "precision": 3
-                  }
-                },
-                "sequence": {
-                  "codecId": "pg/int8@1",
-                  "dataType": "pg/int8",
-                  "nullable": false
-                }
-              },
-              "foreignKeys": [],
-              "indexes": [
-                {
-                  "columns": [
-                    "booking_id",
-                    "sequence"
-                  ],
-                  "name": "booking_history_booking_order_682f0c48",
-                  "prefix": "booking_history_booking_order",
-                  "unique": false
-                }
-              ],
-              "primaryKey": {
-                "columns": [
-                  "event_id"
-                ]
-              },
-              "uniques": []
-            },
-            "outbox_event": {
+            "outbox_events": {
               "checks": [
                 {
                   "expression": "published = (published_at IS NOT NULL)",
@@ -1018,7 +1018,7 @@
                 }
               ]
             },
-            "payment": {
+            "payments": {
               "checks": [
                 {
                   "expression": "amount_minor > 0",
@@ -1032,8 +1032,8 @@
                 },
                 {
                   "expression": "\"status\" IN ('PENDING', 'RESERVED', 'COLLECTED', 'RELEASED', 'REFUNDED', 'FAILED')",
-                  "name": "payment_status_check_ce19f874",
-                  "prefix": "payment_status_check"
+                  "name": "payments_status_check_ce19f874",
+                  "prefix": "payments_status_check"
                 }
               ],
               "columns": {
@@ -1117,7 +1117,7 @@
               "foreignKeys": [
                 {
                   "index": {
-                    "name": "payment_booking_id_idx_aeea169b"
+                    "name": "payments_booking_id_idx_aeea169b"
                   },
                   "onDelete": "restrict",
                   "source": {
@@ -1125,14 +1125,14 @@
                       "booking_id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "payment"
+                    "tableName": "payments"
                   },
                   "target": {
                     "columns": [
                       "id"
                     ],
                     "namespaceId": "public",
-                    "tableName": "booking"
+                    "tableName": "bookings"
                   }
                 }
               ],
@@ -1141,8 +1141,8 @@
                   "columns": [
                     "booking_id"
                   ],
-                  "name": "payment_booking_id_idx_aeea169b",
-                  "prefix": "payment_booking_id_idx",
+                  "name": "payments_booking_id_idx_aeea169b",
+                  "prefix": "payments_booking_id_idx",
                   "unique": false
                 }
               ],
@@ -1160,7 +1160,7 @@
                 }
               ]
             },
-            "resource": {
+            "resources": {
               "checks": [
                 {
                   "expression": "currency ~ '^[A-Z]{3}$'",
@@ -1263,10 +1263,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8dea523c7f89eb7fb780ce050b73b4aae210a9f3c20cccf0855faffe6ea4ea61"
+    "storageHash": "ea9bd90ffa5545c5fe997fd5d427d5342404e7f7b7ea4a8ae93f3f2a4b38cc8d"
   },
   "execution": {
-    "executionHash": "2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c",
+    "executionHash": "fbed91210af20e289b9a59fc2bb4c17a25185965d6a526b8029ebe2fd2f99b68",
     "mutations": {
       "defaults": [
         {
@@ -1278,7 +1278,7 @@
             }
           },
           "ref": {
-            "entry": "booking",
+            "entry": "bookings",
             "field": "updated_at",
             "namespace": "public"
           }
@@ -1292,7 +1292,7 @@
             }
           },
           "ref": {
-            "entry": "payment",
+            "entry": "payments",
             "field": "updated_at",
             "namespace": "public"
           }
@@ -1306,7 +1306,7 @@
             }
           },
           "ref": {
-            "entry": "resource",
+            "entry": "resources",
             "field": "updated_at",
             "namespace": "public"
           }

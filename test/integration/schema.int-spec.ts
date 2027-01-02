@@ -27,7 +27,7 @@ describe('database schema', () => {
 
   const createResource = async (): Promise<string> => {
     const { rows } = await db.query<{ id: string }>(
-      `INSERT INTO resource (name, price_minor, currency)
+      `INSERT INTO resources (name, price_minor, currency)
        VALUES ('Court', 10000, 'SAR') RETURNING id`,
     );
     return rows[0]!.id;
@@ -49,7 +49,7 @@ describe('database schema', () => {
     } = {},
   ): Promise<string> => {
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO booking (resource_id, starts_at, ends_at, status, idempotency_key)
+      `INSERT INTO bookings (resource_id, starts_at, ends_at, status, idempotency_key)
        VALUES ($1, $2, $3, $4, $5) RETURNING id`,
       [resource, start, end, status, key],
     );
@@ -58,7 +58,7 @@ describe('database schema', () => {
 
   const countBookings = async (): Promise<number> => {
     const { rows } = await db.query<{ count: number }>(
-      'SELECT count(*)::int AS count FROM booking WHERE resource_id = $1',
+      'SELECT count(*)::int AS count FROM bookings WHERE resource_id = $1',
       [resourceId],
     );
     return rows[0]!.count;
@@ -103,7 +103,7 @@ describe('database schema', () => {
       const { rows } = await db.query<{ contype: string; valid: boolean }>(
         `SELECT contype, convalidated AS valid FROM pg_constraint
          WHERE conname = 'booking_no_overlap'
-           AND conrelid = 'public.booking'::regclass`,
+           AND conrelid = 'public.bookings'::regclass`,
       );
       expect(rows).toEqual([{ contype: 'x', valid: true }]);
     });
@@ -151,7 +151,7 @@ describe('database schema', () => {
       'frees the time when a booking becomes %s',
       async (status) => {
         const id = await book(at('10:00'), at('11:00'));
-        await db.query('UPDATE booking SET status = $1 WHERE id = $2', [
+        await db.query('UPDATE bookings SET status = $1 WHERE id = $2', [
           status,
           id,
         ]);
@@ -164,7 +164,9 @@ describe('database schema', () => {
       const id = await book(at('10:00'), at('11:00'), { status: 'CANCELLED' });
       await book(at('10:00'), at('11:00'));
       await expect(
-        db.query(`UPDATE booking SET status = 'CONFIRMED' WHERE id = $1`, [id]),
+        db.query(`UPDATE bookings SET status = 'CONFIRMED' WHERE id = $1`, [
+          id,
+        ]),
       ).rejects.toMatchObject(overlapError);
     });
 
@@ -172,7 +174,7 @@ describe('database schema', () => {
       await book(at('10:00'), at('11:00'));
       const id = await book(at('11:00'), at('12:00'));
       await expect(
-        db.query('UPDATE booking SET starts_at = $1 WHERE id = $2', [
+        db.query('UPDATE bookings SET starts_at = $1 WHERE id = $2', [
           at('10:30'),
           id,
         ]),
@@ -267,7 +269,7 @@ describe('database schema', () => {
     it('keeps a resource that has bookings', async () => {
       await book(at('10:00'), at('11:00'));
       await expect(
-        db.query('DELETE FROM resource WHERE id = $1', [resourceId]),
+        db.query('DELETE FROM resources WHERE id = $1', [resourceId]),
       ).rejects.toMatchObject({ code: RESTRICT_VIOLATION });
     });
   });
@@ -275,7 +277,7 @@ describe('database schema', () => {
   describe('booking idempotency key', () => {
     const repeatedKey: Partial<DatabaseError> = {
       code: UNIQUE_VIOLATION,
-      constraint: 'booking_idempotency_key_key',
+      constraint: 'bookings_idempotency_key_key',
     };
 
     it('rejects a second booking with the same key at another time', async () => {
@@ -324,7 +326,7 @@ describe('database schema', () => {
     ])('rejects %s', async (_name, price, currency, code) => {
       await expect(
         db.query(
-          `INSERT INTO resource (name, price_minor, currency)
+          `INSERT INTO resources (name, price_minor, currency)
            VALUES ('Court', $1, $2)`,
           [price, currency],
         ),
@@ -351,7 +353,7 @@ describe('database schema', () => {
         status: 'CANCELLED',
       });
       await db.query(
-        `INSERT INTO payment
+        `INSERT INTO payments
            (booking_id, gateway, gateway_payment_id, amount_minor, currency, status)
          VALUES ($1, $2, $3, $4, $5, $6)`,
         [bookingId, gateway, gatewayPaymentId, amount, currency, status],
@@ -362,7 +364,7 @@ describe('database schema', () => {
     it('accepts a positive amount and keeps the paid booking', async () => {
       const bookingId = await pay(1050, 'SAR');
       await expect(
-        db.query('DELETE FROM booking WHERE id = $1', [bookingId]),
+        db.query('DELETE FROM bookings WHERE id = $1', [bookingId]),
       ).rejects.toMatchObject({ code: RESTRICT_VIOLATION });
     });
 
@@ -414,10 +416,10 @@ describe('database schema', () => {
     });
   });
 
-  describe('outbox_event', () => {
+  describe('outbox_events', () => {
     const record = (published: boolean, publishedAt: string | null) =>
       db.query<{ sequence: number }>(
-        `INSERT INTO outbox_event
+        `INSERT INTO outbox_events
            (resource_id, aggregate_type, aggregate_id, event_type, payload, published, published_at)
          VALUES ($1, 'booking', $1, 'booking.test', '{}', $2, $3)
          RETURNING sequence::int`,

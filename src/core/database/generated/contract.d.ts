@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'8dea523c7f89eb7fb780ce050b73b4aae210a9f3c20cccf0855faffe6ea4ea61'>;
+  StorageHashBase<'ea9bd90ffa5545c5fe997fd5d427d5342404e7f7b7ea4a8ae93f3f2a4b38cc8d'>;
 export type ExecutionHash =
-  ExecutionHashBase<'2ab2b0ef60a28a5bf1a95ffac3376d35246c28e435be2002d30db9457bd95b0c'>;
+  ExecutionHashBase<'fbed91210af20e289b9a59fc2bb4c17a25185965d6a526b8029ebe2fd2f99b68'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -327,13 +327,13 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
-    readonly booking: {
+    readonly bookings: {
       readonly status: {
         readonly output: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
         readonly input: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
       };
     };
-    readonly payment: {
+    readonly payments: {
       readonly status: {
         readonly output: 'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
         readonly input: 'PENDING' | 'RESERVED' | 'COLLECTED' | 'RELEASED' | 'REFUNDED' | 'FAILED';
@@ -447,7 +447,53 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
-            readonly booking: {
+            readonly booking_histories: {
+              columns: {
+                readonly booking_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly event_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly event_type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly recorded_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly sequence: {
+                  readonly dataType: 'pg/int8';
+                  readonly codecId: 'pg/int8@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['event_id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'booking_history_booking_order_682f0c48';
+                  readonly prefix: 'booking_history_booking_order';
+                  readonly columns: readonly ['booking_id', 'sequence'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
+            readonly bookings: {
               columns: {
                 readonly created_at: {
                   readonly dataType: 'pg/timestamptz';
@@ -527,8 +573,8 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'booking_resource_id_idx_627572c9';
-                  readonly prefix: 'booking_resource_id_idx';
+                  readonly name: 'bookings_resource_id_idx_627572c9';
+                  readonly prefix: 'bookings_resource_id_idx';
                   readonly columns: readonly ['resource_id'];
                   readonly unique: false;
                 },
@@ -537,64 +583,18 @@ type ContractBase = Omit<
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'booking';
+                    readonly tableName: 'bookings';
                     readonly columns: readonly ['resource_id'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'resource';
+                    readonly tableName: 'resources';
                     readonly columns: readonly ['id'];
                   };
                 },
               ];
             };
-            readonly booking_history: {
-              columns: {
-                readonly booking_id: {
-                  readonly dataType: 'pg/uuid';
-                  readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly event_id: {
-                  readonly dataType: 'pg/uuid';
-                  readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly event_type: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-                readonly recorded_at: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly sequence: {
-                  readonly dataType: 'pg/int8';
-                  readonly codecId: 'pg/int8@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['event_id'] };
-              uniques: readonly [];
-              indexes: readonly [
-                {
-                  readonly name: 'booking_history_booking_order_682f0c48';
-                  readonly prefix: 'booking_history_booking_order';
-                  readonly columns: readonly ['booking_id', 'sequence'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [];
-            };
-            readonly outbox_event: {
+            readonly outbox_events: {
               columns: {
                 readonly aggregate_id: {
                   readonly dataType: 'pg/uuid';
@@ -706,7 +706,7 @@ type ContractBase = Omit<
               ];
               foreignKeys: readonly [];
             };
-            readonly payment: {
+            readonly payments: {
               columns: {
                 readonly amount_minor: {
                   readonly dataType: 'pg/int4';
@@ -777,8 +777,8 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['gateway', 'gateway_payment_id'] }];
               indexes: readonly [
                 {
-                  readonly name: 'payment_booking_id_idx_aeea169b';
-                  readonly prefix: 'payment_booking_id_idx';
+                  readonly name: 'payments_booking_id_idx_aeea169b';
+                  readonly prefix: 'payments_booking_id_idx';
                   readonly columns: readonly ['booking_id'];
                   readonly unique: false;
                 },
@@ -787,18 +787,18 @@ type ContractBase = Omit<
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'payment';
+                    readonly tableName: 'payments';
                     readonly columns: readonly ['booking_id'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'booking';
+                    readonly tableName: 'bookings';
                     readonly columns: readonly ['id'];
                   };
                 },
               ];
             };
-            readonly resource: {
+            readonly resources: {
               columns: {
                 readonly created_at: {
                   readonly dataType: 'pg/timestamptz';
@@ -876,17 +876,17 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
-    readonly booking: { readonly namespace: 'public' & NamespaceId; readonly model: 'Booking' };
-    readonly booking_history: {
+    readonly booking_histories: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'BookingHistory';
     };
-    readonly outbox_event: {
+    readonly bookings: { readonly namespace: 'public' & NamespaceId; readonly model: 'Booking' };
+    readonly outbox_events: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'OutboxEvent';
     };
-    readonly payment: { readonly namespace: 'public' & NamespaceId; readonly model: 'Payment' };
-    readonly resource: { readonly namespace: 'public' & NamespaceId; readonly model: 'Resource' };
+    readonly payments: { readonly namespace: 'public' & NamespaceId; readonly model: 'Payment' };
+    readonly resources: { readonly namespace: 'public' & NamespaceId; readonly model: 'Resource' };
   };
   readonly domain: {
     readonly namespaces: {
@@ -977,7 +977,7 @@ type ContractBase = Omit<
               };
             };
             readonly storage: {
-              readonly table: 'booking';
+              readonly table: 'bookings';
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
@@ -1021,7 +1021,7 @@ type ContractBase = Omit<
             };
             readonly relations: Record<string, never>;
             readonly storage: {
-              readonly table: 'booking_history';
+              readonly table: 'booking_histories';
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly bookingId: { readonly column: 'booking_id' };
@@ -1097,7 +1097,7 @@ type ContractBase = Omit<
             };
             readonly relations: Record<string, never>;
             readonly storage: {
-              readonly table: 'outbox_event';
+              readonly table: 'outbox_events';
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly aggregateId: { readonly column: 'aggregate_id' };
@@ -1181,7 +1181,7 @@ type ContractBase = Omit<
               };
             };
             readonly storage: {
-              readonly table: 'payment';
+              readonly table: 'payments';
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly amountMinor: { readonly column: 'amount_minor' };
@@ -1249,7 +1249,7 @@ type ContractBase = Omit<
               };
             };
             readonly storage: {
-              readonly table: 'resource';
+              readonly table: 'resources';
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
@@ -1340,7 +1340,7 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
-            readonly entry: 'booking';
+            readonly entry: 'bookings';
             readonly field: 'updated_at';
             readonly namespace: 'public';
           };
@@ -1352,7 +1352,7 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
-            readonly entry: 'payment';
+            readonly entry: 'payments';
             readonly field: 'updated_at';
             readonly namespace: 'public';
           };
@@ -1364,7 +1364,7 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
-            readonly entry: 'resource';
+            readonly entry: 'resources';
             readonly field: 'updated_at';
             readonly namespace: 'public';
           };

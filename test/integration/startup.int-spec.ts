@@ -15,9 +15,9 @@ import { testKafkaBrokers } from './kafka';
 const databaseName = 'mawaiid_startup_test';
 
 const NO_OVERLAP =
-  'booking_no_overlap (exclusion constraint on public.booking)';
+  'booking_no_overlap (exclusion constraint on public.bookings)';
 const IDEMPOTENCY_KEY =
-  'booking_idempotency_key_key (unique constraint on public.booking)';
+  'bookings_idempotency_key_key (unique constraint on public.bookings)';
 
 describe('Schema check at startup', () => {
   /** Starts the whole application, up to the point where it would listen. */
@@ -45,7 +45,7 @@ describe('Schema check at startup', () => {
   const dropConstraint = (name: string): Promise<void> =>
     execute(
       testDatabaseUrl(databaseName),
-      `ALTER TABLE public.booking DROP CONSTRAINT "${name}"`,
+      `ALTER TABLE public.bookings DROP CONSTRAINT "${name}"`,
     );
 
   beforeEach(async () => {
@@ -67,7 +67,7 @@ describe('Schema check at startup', () => {
 
   it.each([
     ['booking_no_overlap', NO_OVERLAP],
-    ['booking_idempotency_key_key', IDEMPOTENCY_KEY],
+    ['bookings_idempotency_key_key', IDEMPOTENCY_KEY],
   ])('refuses a database without %s', async (name, description) => {
     migrateDatabase(databaseName);
     await dropConstraint(name);

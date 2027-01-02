@@ -14,5 +14,5 @@ model BookingHistory {
   recordedAt DateTime @map("recorded_at")
 
   @@index([bookingId, sequence], name: "booking_history_booking_order")
-  @@map("booking_history")
+  @@map("booking_histories")
 }

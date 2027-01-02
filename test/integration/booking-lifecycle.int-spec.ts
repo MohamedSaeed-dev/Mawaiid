@@ -149,7 +149,7 @@ describe('BookingLifecycleService', () => {
     await holder.connect();
     try {
       await holder.query('BEGIN');
-      await holder.query('SELECT FROM resource WHERE id = $1 FOR UPDATE', [
+      await holder.query('SELECT FROM resources WHERE id = $1 FOR UPDATE', [
         resourceId,
       ]);
       const running: Promise<unknown>[] = [];
