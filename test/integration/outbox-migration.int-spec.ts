@@ -11,6 +11,8 @@ import {
 describe('outbox publishing migration', () => {
   const database = 'mawaiid_test_outbox_migration';
   const BEFORE = '20270101T1935_payment_lifecycle';
+  // Later migrations rename the table.
+  const MIGRATION = '20270101T2054_outbox_publishing';
   const A = '0197a000-0000-7000-8000-00000000000a';
   const B = '0197a000-0000-7000-8000-00000000000b';
   // The time in an id is when its event was written.
@@ -45,7 +47,7 @@ describe('outbox publishing migration', () => {
     await insert(FIRST, { resourceId: A }, '2027-01-01T10:00:02Z');
     await insert(SECOND, { resourceId: B }, '2027-01-01T10:00:01Z');
 
-    migrateDatabase(database);
+    migrateDatabase(database, MIGRATION);
 
     const { rows } = await db!.query(
       `SELECT id, resource_id, sequence::int, attempts, next_attempt_at
@@ -71,7 +73,7 @@ describe('outbox publishing migration', () => {
   it('changes nothing if an event does not name its resource', async () => {
     await insert(FIRST, {}, '2027-01-01T10:00:00Z');
 
-    expect(() => migrateDatabase(database)).toThrow();
+    expect(() => migrateDatabase(database, MIGRATION)).toThrow();
 
     const { rows } = await db!.query(
       `SELECT column_name FROM information_schema.columns

@@ -35,9 +35,9 @@ export class OutboxCleanupService {
     const [row] = await client.query(
       client.raw.sql`
         WITH deleted AS (
-          DELETE FROM public.outbox_event
+          DELETE FROM public.outbox_events
           WHERE id = ANY(ARRAY(
-            SELECT id FROM public.outbox_event
+            SELECT id FROM public.outbox_events
             WHERE published = true
               AND published_at < now() - make_interval(days => ${PUBLISHED_EVENT_RETENTION_DAYS}::int4)
             ORDER BY published_at

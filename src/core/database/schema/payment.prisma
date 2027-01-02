@@ -33,5 +33,5 @@ model Payment {
   @@check(expression: sql`amount_minor > 0`, name: "payment_amount_positive")
   @@check(expression: sql`currency ~ '^[A-Z]{3}$'`, name: "payment_currency_format")
   @@unique([gateway, gatewayPaymentId])
-  @@map("payment")
+  @@map("payments")
 }

@@ -36,9 +36,11 @@ constants are in `interfaces/`, `types/`, `enums/` and `constants/`, never
 inside a service or controller. Shared ones go under `src/common/`.
 
 Module names are plural. Table names are plural and in `snake_case`, such as
-`mock_payments`. The `outbox` module and the tables `booking`, `payment`, `resource`,
-`outbox_event` and `booking_history` are older than this rule. Do not rename one as a
-side effect of other work.
+`outbox_events`. The `outbox` module keeps its name, because it is the name of the
+pattern.
+
+To rename a table, change its `@@map` and plan a migration. Check that the plan renames
+the table and does not drop it.
 
 Create a folder when its first real code arrives. Today `core/` has `database`
 and `secrets`.

@@ -5,7 +5,7 @@ import { OutboxDispatcherService } from './services/outbox-dispatcher.service';
 import { OutboxPublisherService } from './services/outbox-publisher.service';
 import { OutboxService } from './services/outbox.service';
 
-/** Owns the outbox_event table: records events, and sends them to Kafka. */
+/** Owns the outbox_events table: records events, and sends them to Kafka. */
 @Module({
   imports: [EventsModule],
   providers: [

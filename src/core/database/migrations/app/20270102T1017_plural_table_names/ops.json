@@ -1,0 +1,1387 @@
+[
+  {
+    "id": "renameTable.booking",
+    "label": "Rename table \"booking\" to \"bookings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "bookings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"booking\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"booking\""
+        }
+      },
+      {
+        "description": "ensure table \"bookings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"bookings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"booking\" to \"bookings\"",
+        "sql": "ALTER TABLE \"public\".\"booking\" RENAME TO \"bookings\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"bookings\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"bookings\""
+        }
+      },
+      {
+        "description": "verify table \"booking\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"booking\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.bookings.booking_pkey.rename",
+    "label": "Rename primary key \"booking_pkey\" to \"bookings_pkey\" on \"bookings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "bookings_pkey",
+        "table": "bookings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"booking_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_pkey",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"booking_pkey\" on \"bookings\""
+        }
+      },
+      {
+        "description": "ensure constraint \"bookings_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_pkey",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"bookings_pkey\" on \"bookings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"booking_pkey\" to \"bookings_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"bookings\" RENAME CONSTRAINT \"booking_pkey\" TO \"bookings_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"bookings_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_pkey",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"bookings_pkey\" on \"bookings\""
+        }
+      },
+      {
+        "description": "verify constraint \"booking_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_pkey",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"booking_pkey\" on \"bookings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.public.bookings.booking_idempotency_key_key.rename",
+    "label": "Rename unique constraint \"booking_idempotency_key_key\" to \"bookings_idempotency_key_key\" on \"bookings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "bookings_idempotency_key_key",
+        "table": "bookings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"booking_idempotency_key_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_idempotency_key_key",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"booking_idempotency_key_key\" on \"bookings\""
+        }
+      },
+      {
+        "description": "ensure constraint \"bookings_idempotency_key_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_idempotency_key_key",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"bookings_idempotency_key_key\" on \"bookings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename unique constraint \"booking_idempotency_key_key\" to \"bookings_idempotency_key_key\"",
+        "sql": "ALTER TABLE \"public\".\"bookings\" RENAME CONSTRAINT \"booking_idempotency_key_key\" TO \"bookings_idempotency_key_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"bookings_idempotency_key_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_idempotency_key_key",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"bookings_idempotency_key_key\" on \"bookings\""
+        }
+      },
+      {
+        "description": "verify constraint \"booking_idempotency_key_key\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_idempotency_key_key",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"booking_idempotency_key_key\" on \"bookings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.public.bookings.booking_resource_id_fkey.rename",
+    "label": "Rename foreign key \"booking_resource_id_fkey\" to \"bookings_resource_id_fkey\" on \"bookings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "bookings_resource_id_fkey",
+        "table": "bookings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"booking_resource_id_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_resource_id_fkey",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"booking_resource_id_fkey\" on \"bookings\""
+        }
+      },
+      {
+        "description": "ensure constraint \"bookings_resource_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_resource_id_fkey",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"bookings_resource_id_fkey\" on \"bookings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename foreign key \"booking_resource_id_fkey\" to \"bookings_resource_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"bookings\" RENAME CONSTRAINT \"booking_resource_id_fkey\" TO \"bookings_resource_id_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"bookings_resource_id_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_resource_id_fkey",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"bookings_resource_id_fkey\" on \"bookings\""
+        }
+      },
+      {
+        "description": "verify constraint \"booking_resource_id_fkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_resource_id_fkey",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"booking_resource_id_fkey\" on \"bookings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.public.bookings.booking_resource_id_idx_627572c9.rename",
+    "label": "Rename index \"booking_resource_id_idx_627572c9\" to \"bookings_resource_id_idx_627572c9\" on \"bookings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "bookings_resource_id_idx_627572c9",
+        "table": "bookings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"booking_resource_id_idx_627572c9\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking_resource_id_idx_627572c9\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"booking_resource_id_idx_627572c9\""
+        }
+      },
+      {
+        "description": "ensure index \"bookings_resource_id_idx_627572c9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"bookings_resource_id_idx_627572c9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"bookings_resource_id_idx_627572c9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename index \"booking_resource_id_idx_627572c9\" to \"bookings_resource_id_idx_627572c9\"",
+        "sql": "ALTER INDEX \"public\".\"booking_resource_id_idx_627572c9\" RENAME TO \"bookings_resource_id_idx_627572c9\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"bookings_resource_id_idx_627572c9\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"bookings_resource_id_idx_627572c9\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"bookings_resource_id_idx_627572c9\""
+        }
+      },
+      {
+        "description": "verify index \"booking_resource_id_idx_627572c9\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking_resource_id_idx_627572c9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"booking_resource_id_idx_627572c9\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.public.bookings.booking_status_check_62239f48.rename",
+    "label": "Rename check constraint \"booking_status_check_62239f48\" to \"bookings_status_check_62239f48\" on \"bookings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "bookings_status_check_62239f48",
+        "table": "bookings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"booking_status_check_62239f48\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_status_check_62239f48",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"booking_status_check_62239f48\" on \"bookings\""
+        }
+      },
+      {
+        "description": "ensure constraint \"bookings_status_check_62239f48\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_status_check_62239f48",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"bookings_status_check_62239f48\" on \"bookings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename check constraint \"booking_status_check_62239f48\" to \"bookings_status_check_62239f48\"",
+        "sql": "ALTER TABLE \"public\".\"bookings\" RENAME CONSTRAINT \"booking_status_check_62239f48\" TO \"bookings_status_check_62239f48\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"bookings_status_check_62239f48\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "bookings_status_check_62239f48",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"bookings_status_check_62239f48\" on \"bookings\""
+        }
+      },
+      {
+        "description": "verify constraint \"booking_status_check_62239f48\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_status_check_62239f48",
+          "public",
+          "\"public\".\"bookings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"booking_status_check_62239f48\" on \"bookings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.booking_history",
+    "label": "Rename table \"booking_history\" to \"booking_histories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "booking_histories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"booking_history\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking_history\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"booking_history\""
+        }
+      },
+      {
+        "description": "ensure table \"booking_histories\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking_histories\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"booking_histories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"booking_history\" to \"booking_histories\"",
+        "sql": "ALTER TABLE \"public\".\"booking_history\" RENAME TO \"booking_histories\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"booking_histories\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking_histories\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"booking_histories\""
+        }
+      },
+      {
+        "description": "verify table \"booking_history\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"booking_history\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"booking_history\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.booking_histories.booking_history_pkey.rename",
+    "label": "Rename primary key \"booking_history_pkey\" to \"booking_histories_pkey\" on \"booking_histories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "booking_histories_pkey",
+        "table": "booking_histories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"booking_history_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_history_pkey",
+          "public",
+          "\"public\".\"booking_histories\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"booking_history_pkey\" on \"booking_histories\""
+        }
+      },
+      {
+        "description": "ensure constraint \"booking_histories_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_histories_pkey",
+          "public",
+          "\"public\".\"booking_histories\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"booking_histories_pkey\" on \"booking_histories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"booking_history_pkey\" to \"booking_histories_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"booking_histories\" RENAME CONSTRAINT \"booking_history_pkey\" TO \"booking_histories_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"booking_histories_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_histories_pkey",
+          "public",
+          "\"public\".\"booking_histories\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"booking_histories_pkey\" on \"booking_histories\""
+        }
+      },
+      {
+        "description": "verify constraint \"booking_history_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "booking_history_pkey",
+          "public",
+          "\"public\".\"booking_histories\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"booking_history_pkey\" on \"booking_histories\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.outbox_event",
+    "label": "Rename table \"outbox_event\" to \"outbox_events\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "outbox_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"outbox_event\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"outbox_event\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"outbox_event\""
+        }
+      },
+      {
+        "description": "ensure table \"outbox_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"outbox_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"outbox_event\" to \"outbox_events\"",
+        "sql": "ALTER TABLE \"public\".\"outbox_event\" RENAME TO \"outbox_events\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"outbox_events\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"outbox_events\""
+        }
+      },
+      {
+        "description": "verify table \"outbox_event\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"outbox_event\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"outbox_event\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.outbox_events.outbox_event_pkey.rename",
+    "label": "Rename primary key \"outbox_event_pkey\" to \"outbox_events_pkey\" on \"outbox_events\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "outbox_events_pkey",
+        "table": "outbox_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"outbox_event_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "outbox_event_pkey",
+          "public",
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"outbox_event_pkey\" on \"outbox_events\""
+        }
+      },
+      {
+        "description": "ensure constraint \"outbox_events_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "outbox_events_pkey",
+          "public",
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"outbox_events_pkey\" on \"outbox_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"outbox_event_pkey\" to \"outbox_events_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"outbox_events\" RENAME CONSTRAINT \"outbox_event_pkey\" TO \"outbox_events_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"outbox_events_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "outbox_events_pkey",
+          "public",
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"outbox_events_pkey\" on \"outbox_events\""
+        }
+      },
+      {
+        "description": "verify constraint \"outbox_event_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "outbox_event_pkey",
+          "public",
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"outbox_event_pkey\" on \"outbox_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.public.outbox_events.outbox_event_sequence_key.rename",
+    "label": "Rename unique constraint \"outbox_event_sequence_key\" to \"outbox_events_sequence_key\" on \"outbox_events\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "outbox_events_sequence_key",
+        "table": "outbox_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"outbox_event_sequence_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "outbox_event_sequence_key",
+          "public",
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"outbox_event_sequence_key\" on \"outbox_events\""
+        }
+      },
+      {
+        "description": "ensure constraint \"outbox_events_sequence_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "outbox_events_sequence_key",
+          "public",
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"outbox_events_sequence_key\" on \"outbox_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename unique constraint \"outbox_event_sequence_key\" to \"outbox_events_sequence_key\"",
+        "sql": "ALTER TABLE \"public\".\"outbox_events\" RENAME CONSTRAINT \"outbox_event_sequence_key\" TO \"outbox_events_sequence_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"outbox_events_sequence_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "outbox_events_sequence_key",
+          "public",
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"outbox_events_sequence_key\" on \"outbox_events\""
+        }
+      },
+      {
+        "description": "verify constraint \"outbox_event_sequence_key\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "outbox_event_sequence_key",
+          "public",
+          "\"public\".\"outbox_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"outbox_event_sequence_key\" on \"outbox_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.payment",
+    "label": "Rename table \"payment\" to \"payments\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"payment\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payment\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"payment\""
+        }
+      },
+      {
+        "description": "ensure table \"payments\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"payments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"payment\" to \"payments\"",
+        "sql": "ALTER TABLE \"public\".\"payment\" RENAME TO \"payments\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"payments\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"payments\""
+        }
+      },
+      {
+        "description": "verify table \"payment\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"payment\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.payments.payment_pkey.rename",
+    "label": "Rename primary key \"payment_pkey\" to \"payments_pkey\" on \"payments\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "payments_pkey",
+        "table": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_pkey",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payment_pkey\" on \"payments\""
+        }
+      },
+      {
+        "description": "ensure constraint \"payments_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payments_pkey",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payments_pkey\" on \"payments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"payment_pkey\" to \"payments_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"payments\" RENAME CONSTRAINT \"payment_pkey\" TO \"payments_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"payments_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payments_pkey",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payments_pkey\" on \"payments\""
+        }
+      },
+      {
+        "description": "verify constraint \"payment_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_pkey",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_pkey\" on \"payments\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.public.payments.payment_gateway_gateway_payment_id_key.rename",
+    "label": "Rename unique constraint \"payment_gateway_gateway_payment_id_key\" to \"payments_gateway_gateway_payment_id_key\" on \"payments\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "payments_gateway_gateway_payment_id_key",
+        "table": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_gateway_gateway_payment_id_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_gateway_gateway_payment_id_key",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payment_gateway_gateway_payment_id_key\" on \"payments\""
+        }
+      },
+      {
+        "description": "ensure constraint \"payments_gateway_gateway_payment_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payments_gateway_gateway_payment_id_key",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payments_gateway_gateway_payment_id_key\" on \"payments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename unique constraint \"payment_gateway_gateway_payment_id_key\" to \"payments_gateway_gateway_payment_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"payments\" RENAME CONSTRAINT \"payment_gateway_gateway_payment_id_key\" TO \"payments_gateway_gateway_payment_id_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"payments_gateway_gateway_payment_id_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payments_gateway_gateway_payment_id_key",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payments_gateway_gateway_payment_id_key\" on \"payments\""
+        }
+      },
+      {
+        "description": "verify constraint \"payment_gateway_gateway_payment_id_key\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_gateway_gateway_payment_id_key",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_gateway_gateway_payment_id_key\" on \"payments\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.public.payments.payment_booking_id_fkey.rename",
+    "label": "Rename foreign key \"payment_booking_id_fkey\" to \"payments_booking_id_fkey\" on \"payments\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "payments_booking_id_fkey",
+        "table": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_booking_id_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_booking_id_fkey",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payment_booking_id_fkey\" on \"payments\""
+        }
+      },
+      {
+        "description": "ensure constraint \"payments_booking_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payments_booking_id_fkey",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payments_booking_id_fkey\" on \"payments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename foreign key \"payment_booking_id_fkey\" to \"payments_booking_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"payments\" RENAME CONSTRAINT \"payment_booking_id_fkey\" TO \"payments_booking_id_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"payments_booking_id_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payments_booking_id_fkey",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payments_booking_id_fkey\" on \"payments\""
+        }
+      },
+      {
+        "description": "verify constraint \"payment_booking_id_fkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_booking_id_fkey",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_booking_id_fkey\" on \"payments\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.public.payments.payment_booking_id_idx_aeea169b.rename",
+    "label": "Rename index \"payment_booking_id_idx_aeea169b\" to \"payments_booking_id_idx_aeea169b\" on \"payments\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "payments_booking_id_idx_aeea169b",
+        "table": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"payment_booking_id_idx_aeea169b\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payment_booking_id_idx_aeea169b\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"payment_booking_id_idx_aeea169b\""
+        }
+      },
+      {
+        "description": "ensure index \"payments_booking_id_idx_aeea169b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payments_booking_id_idx_aeea169b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"payments_booking_id_idx_aeea169b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename index \"payment_booking_id_idx_aeea169b\" to \"payments_booking_id_idx_aeea169b\"",
+        "sql": "ALTER INDEX \"public\".\"payment_booking_id_idx_aeea169b\" RENAME TO \"payments_booking_id_idx_aeea169b\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"payments_booking_id_idx_aeea169b\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payments_booking_id_idx_aeea169b\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"payments_booking_id_idx_aeea169b\""
+        }
+      },
+      {
+        "description": "verify index \"payment_booking_id_idx_aeea169b\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payment_booking_id_idx_aeea169b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"payment_booking_id_idx_aeea169b\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.public.payments.payment_status_check_ce19f874.rename",
+    "label": "Rename check constraint \"payment_status_check_ce19f874\" to \"payments_status_check_ce19f874\" on \"payments\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "payments_status_check_ce19f874",
+        "table": "payments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_status_check_ce19f874\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_status_check_ce19f874",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payment_status_check_ce19f874\" on \"payments\""
+        }
+      },
+      {
+        "description": "ensure constraint \"payments_status_check_ce19f874\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payments_status_check_ce19f874",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payments_status_check_ce19f874\" on \"payments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename check constraint \"payment_status_check_ce19f874\" to \"payments_status_check_ce19f874\"",
+        "sql": "ALTER TABLE \"public\".\"payments\" RENAME CONSTRAINT \"payment_status_check_ce19f874\" TO \"payments_status_check_ce19f874\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"payments_status_check_ce19f874\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payments_status_check_ce19f874",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payments_status_check_ce19f874\" on \"payments\""
+        }
+      },
+      {
+        "description": "verify constraint \"payment_status_check_ce19f874\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_status_check_ce19f874",
+          "public",
+          "\"public\".\"payments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_status_check_ce19f874\" on \"payments\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.resource",
+    "label": "Rename table \"resource\" to \"resources\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "resources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"resource\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"resource\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"resource\""
+        }
+      },
+      {
+        "description": "ensure table \"resources\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"resources\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"resources\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"resource\" to \"resources\"",
+        "sql": "ALTER TABLE \"public\".\"resource\" RENAME TO \"resources\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"resources\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"resources\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"resources\""
+        }
+      },
+      {
+        "description": "verify table \"resource\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"resource\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"resource\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.resources.resource_pkey.rename",
+    "label": "Rename primary key \"resource_pkey\" to \"resources_pkey\" on \"resources\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "resources_pkey",
+        "table": "resources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"resource_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "resource_pkey",
+          "public",
+          "\"public\".\"resources\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"resource_pkey\" on \"resources\""
+        }
+      },
+      {
+        "description": "ensure constraint \"resources_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "resources_pkey",
+          "public",
+          "\"public\".\"resources\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"resources_pkey\" on \"resources\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"resource_pkey\" to \"resources_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"resources\" RENAME CONSTRAINT \"resource_pkey\" TO \"resources_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"resources_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "resources_pkey",
+          "public",
+          "\"public\".\"resources\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"resources_pkey\" on \"resources\""
+        }
+      },
+      {
+        "description": "verify constraint \"resource_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "resource_pkey",
+          "public",
+          "\"public\".\"resources\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"resource_pkey\" on \"resources\""
+        }
+      }
+    ]
+  }
+]

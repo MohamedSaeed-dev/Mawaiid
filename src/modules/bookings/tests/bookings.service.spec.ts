@@ -50,7 +50,7 @@ describe('BookingsService', () => {
     ],
     [
       'a repeated key',
-      { sqlState: '23505', constraint: 'booking_idempotency_key_key' },
+      { sqlState: '23505', constraint: 'bookings_idempotency_key_key' },
       IdempotencyKeyReusedError,
     ],
   ])('translates %s', async (_name, options, expected) => {

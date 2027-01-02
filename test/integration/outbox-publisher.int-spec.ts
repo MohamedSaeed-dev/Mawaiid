@@ -66,7 +66,7 @@ describe('Outbox publisher', () => {
     topic = `test-${randomUUID()}`;
     await execute(
       testDatabaseUrl(databaseName),
-      'TRUNCATE public.outbox_event, public.booking_history, public.payment, public.booking',
+      'TRUNCATE public.outbox_events, public.booking_histories, public.payments, public.bookings',
     );
     prisma = createDatabaseClient();
   });
@@ -384,7 +384,7 @@ describe('Outbox publisher', () => {
   const recordBacklog = (resources: number) =>
     execute(
       testDatabaseUrl(databaseName),
-      `INSERT INTO public.outbox_event
+      `INSERT INTO public.outbox_events
          (resource_id, aggregate_type, aggregate_id, event_type, payload)
        SELECT ('00000000-0000-4000-8000-' || lpad((i % ${resources})::text, 12, '0'))::uuid,
          'booking', uuidv7(), 'booking.created', '{}'

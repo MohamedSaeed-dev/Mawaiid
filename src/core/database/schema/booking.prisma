@@ -37,5 +37,5 @@ model Booking {
   @@check(expression: sql`starts_at < ends_at`, name: "booking_starts_before_ends")
   // Finds the holds that have lapsed.
   @@index([expiresAt], where: sql`(status = 'PENDING')`, name: "booking_pending_expiry")
-  @@map("booking")
+  @@map("bookings")
 }

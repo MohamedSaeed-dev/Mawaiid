@@ -50,13 +50,13 @@ describe('Outbox clean-up', () => {
 
   beforeEach(async () => {
     jest.spyOn(Logger.prototype, 'log').mockReturnValue();
-    await db.query('DELETE FROM outbox_event');
+    await db.query('DELETE FROM outbox_events');
   });
 
   /** Adds events. Without a publishing age they are unpublished. */
   const addEvents = (type: string, publishedAgo: string | null, count = 1) =>
     db.query(
-      `INSERT INTO outbox_event
+      `INSERT INTO outbox_events
          (resource_id, aggregate_type, aggregate_id, event_type, payload,
           created_at, published, published_at)
        SELECT uuidv7(), 'booking', uuidv7(), $1, '{}',
@@ -68,7 +68,7 @@ describe('Outbox clean-up', () => {
   const remaining = async () =>
     (
       await db.query<{ event_type: string }>(
-        'SELECT event_type FROM outbox_event ORDER BY event_type',
+        'SELECT event_type FROM outbox_events ORDER BY event_type',
       )
     ).rows.map((row) => row.event_type);
 
@@ -109,7 +109,7 @@ describe('Outbox clean-up', () => {
     await db.query('BEGIN');
     try {
       await db.query(
-        `SELECT id FROM outbox_event WHERE event_type = 'locked' FOR UPDATE`,
+        `SELECT id FROM outbox_events WHERE event_type = 'locked' FOR UPDATE`,
       );
       await cleanup.deleteOldEvents();
     } finally {
